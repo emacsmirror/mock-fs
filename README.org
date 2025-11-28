@@ -1,0 +1,3 @@
+* Purpose
+
+This is a testing tool intended to allow test suites to pretend to read/write from the filesystem, to speed things up and save your hard drive.
