@@ -187,6 +187,39 @@
       (insert-file-contents "/mock:/new.txt")
       (assert-equal "content" (buffer-string)))))
 
+;;; Major mode activation tests
+
+(deftest test-find-file-activates-org-mode-for-org-file ()
+  "find-file activates org-mode for .org files in mock filesystem."
+  (with-mock-fs '(("/notes.org" . "* Heading\n** Subheading\nSome text."))
+    (let ((buf (find-file-noselect "/mock:/notes.org")))
+      (unwind-protect
+          (with-current-buffer buf
+            (assert-equal 'org-mode major-mode)
+            (assert-equal "* Heading\n** Subheading\nSome text." (buffer-string)))
+        (kill-buffer buf)))))
+
+(deftest test-find-file-activates-emacs-lisp-mode-for-el-file ()
+  "find-file activates emacs-lisp-mode for .el files in mock filesystem."
+  (with-mock-fs '(("/test.el" . "(defun foo () 42)"))
+    (let ((buf (find-file-noselect "/mock:/test.el")))
+      (unwind-protect
+          (with-current-buffer buf
+            (assert-equal 'emacs-lisp-mode major-mode)
+            (assert-equal "(defun foo () 42)" (buffer-string)))
+        (kill-buffer buf)))))
+
+(deftest test-find-file-activates-python-mode-for-py-file ()
+  "find-file activates python-mode for .py files in mock filesystem."
+  (with-mock-fs '(("/script.py" . "def hello():\n    print('hi')"))
+    (let ((buf (find-file-noselect "/mock:/script.py")))
+      (unwind-protect
+          (with-current-buffer buf
+            ;; python-mode or python-ts-mode depending on Emacs config
+            (assert-true (memq major-mode '(python-mode python-ts-mode)))
+            (assert-equal "def hello():\n    print('hi')" (buffer-string)))
+        (kill-buffer buf)))))
+
 ;;; make-temp-file integration tests
 
 (deftest test-make-temp-file-works-with-mock-temp-dir ()
