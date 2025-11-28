@@ -1,0 +1,19 @@
+;;; Elkfile --- elk configuration for mock-fs -*- lexical-binding: t; -*-
+
+;;; Code:
+
+(require 'elk-discover)
+
+(elk-set 'name "mock-fs")
+(elk-set 'test-framework 'e-unit)
+(elk-set 'test-action
+         (lambda (&rest _args)
+           ;; Add e-unit from elpa to load-path
+           (add-to-list 'load-path
+                        (car (file-expand-wildcards "~/.emacs.d/elpa/e-unit-*")))
+           (require 'e-unit)
+           (add-to-list 'load-path ".")
+           (require 'mock-fs)
+           (e-unit-run-directory "test/")))
+
+;;; Elkfile ends here

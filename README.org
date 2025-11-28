@@ -1,3 +1,123 @@
-* Purpose
+#+TITLE: Mock-FS
+#+OPTIONS: toc:nil num:nil
 
-This is a testing tool intended to allow test suites to pretend to read/write from the filesystem, to speed things up and save your hard drive.
+* Stop Writing Files in Your Tests
+
+Every time your test suite runs, it creates files, reads files, deletes files. Real files. On your real disk.
+
+This is slow. It's fragile. It leaves garbage behind.
+
+*Mock-FS* gives your tests a pretend filesystem that lives entirely in memory. Your tests run faster. They never conflict with each other. And they never touch your disk.
+
+* See It Work
+
+#+begin_src emacs-lisp
+(require 'mock-fs)
+
+;; Create a virtual file
+(with-mock-fs '(("/config.json" . "{\"debug\": true}"))
+
+  ;; Read it like a normal file
+  (with-temp-buffer
+    (insert-file-contents "/mock:/config.json")
+    (buffer-string)))  ; => "{\"debug\": true}"
+
+;; Nothing was written to disk. The "file" only existed during the test.
+#+end_src
+
+That's the entire API for simple cases. Create files with an alist, access them with the =/mock:= prefix.
+
+* The /mock: Prefix
+
+Mock-FS intercepts any path starting with =/mock:=.
+
+| Path                          | Goes to          |
+|-------------------------------+------------------|
+| =/home/user/real-file.txt=    | Real filesystem  |
+| =/mock:/home/user/fake-file.txt= | Mock filesystem |
+
+This makes the boundary explicit. You always know what's real and what's virtual.
+
+* What Can You Do?
+
+Everything you'd normally do with files:
+
+#+begin_src emacs-lisp
+(with-mock-fs '(("/data/" . nil)                ; directory
+                ("/data/input.txt" . "hello"))  ; file
+  ;; Read files
+  (insert-file-contents "/mock:/data/input.txt")
+
+  ;; Write files
+  (write-region "output" nil "/mock:/data/output.txt")
+
+  ;; Check existence
+  (file-exists-p "/mock:/data/output.txt")  ; => t
+
+  ;; List directories
+  (directory-files "/mock:/data")  ; => ("." ".." "input.txt" "output.txt")
+
+  ;; Create directories
+  (make-directory "/mock:/data/subdir")
+
+  ;; Copy, rename, delete...
+  (copy-file "/mock:/data/input.txt" "/mock:/data/copy.txt")
+  (rename-file "/mock:/data/copy.txt" "/mock:/data/renamed.txt")
+  (delete-file "/mock:/data/renamed.txt"))
+#+end_src
+
+* Temp Files Work Too
+
+Code that uses =make-temp-file= can be redirected to the mock filesystem:
+
+#+begin_src emacs-lisp
+(with-mock-fs '(("/tmp/" . nil))
+  (let ((temporary-file-directory "/mock:/tmp/"))
+    ;; Now make-temp-file creates virtual files
+    (let ((path (make-temp-file "test-")))
+      (file-exists-p path))))  ; => t, in mock filesystem
+#+end_src
+
+* Installation
+
+Clone the repository and add to your =load-path=:
+
+#+begin_src emacs-lisp
+(add-to-list 'load-path "/path/to/mock-fs")
+(require 'mock-fs)
+#+end_src
+
+* Running Tests
+
+Mock-FS uses [[https://codeberg.org/Trevoke/elk][elk]] and [[https://codeberg.org/Trevoke/e-unit.el][e-unit]] for testing:
+
+#+begin_src shell
+./vendor/elk/elk test
+#+end_src
+
+* Documentation
+
+See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with tutorials and reference.
+
+* Supported Operations
+
+| Operation              | Status |
+|------------------------+--------|
+| =file-exists-p=        | Yes    |
+| =file-directory-p=     | Yes    |
+| =file-regular-p=       | Yes    |
+| =insert-file-contents= | Yes    |
+| =write-region=         | Yes    |
+| =delete-file=          | Yes    |
+| =directory-files=      | Yes    |
+| =make-directory=       | Yes    |
+| =delete-directory=     | Yes    |
+| =copy-file=            | Yes    |
+| =rename-file=          | Yes    |
+| =make-temp-file=       | Yes*   |
+
+/* Via =temporary-file-directory= binding/
+
+* License
+
+GPL-3.0

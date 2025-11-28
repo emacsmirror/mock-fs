@@ -1,0 +1,213 @@
+;;; mock-fs-test.el --- Tests for mock-fs -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; e-unit tests for mock-fs virtual filesystem library.
+
+;;; Code:
+
+(require 'e-unit)
+(require 'mock-fs)
+
+;;; file-exists-p tests
+
+(deftest test-file-exists-p-returns-true-for-existing-file ()
+  "file-exists-p returns t for a file that exists in the mock filesystem."
+  (with-mock-fs '(("/home/user/test.txt" . "content"))
+    (assert-true (file-exists-p "/mock:/home/user/test.txt"))))
+
+(deftest test-file-exists-p-returns-nil-for-missing-file ()
+  "file-exists-p returns nil for a file that does not exist."
+  (with-mock-fs '()
+    (assert-nil (file-exists-p "/mock:/nonexistent.txt"))))
+
+(deftest test-file-exists-p-returns-true-for-directory ()
+  "file-exists-p returns t for a directory."
+  (with-mock-fs '(("/home/user/dir/" . nil))
+    (assert-true (file-exists-p "/mock:/home/user/dir/"))))
+
+;;; file-directory-p tests
+
+(deftest test-file-directory-p-returns-true-for-directory ()
+  "file-directory-p returns t for a directory."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-true (file-directory-p "/mock:/mydir/"))))
+
+(deftest test-file-directory-p-returns-nil-for-file ()
+  "file-directory-p returns nil for a regular file."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-nil (file-directory-p "/mock:/file.txt"))))
+
+(deftest test-file-directory-p-returns-nil-for-missing ()
+  "file-directory-p returns nil for nonexistent path."
+  (with-mock-fs '()
+    (assert-nil (file-directory-p "/mock:/nonexistent"))))
+
+;;; file-regular-p tests
+
+(deftest test-file-regular-p-returns-true-for-file ()
+  "file-regular-p returns t for a regular file."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-true (file-regular-p "/mock:/file.txt"))))
+
+(deftest test-file-regular-p-returns-nil-for-directory ()
+  "file-regular-p returns nil for a directory."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-nil (file-regular-p "/mock:/mydir/"))))
+
+(deftest test-file-regular-p-returns-nil-for-missing ()
+  "file-regular-p returns nil for nonexistent path."
+  (with-mock-fs '()
+    (assert-nil (file-regular-p "/mock:/nonexistent"))))
+
+;;; insert-file-contents tests
+
+(deftest test-insert-file-contents-inserts-content ()
+  "insert-file-contents inserts file content into current buffer."
+  (with-mock-fs '(("/test.txt" . "hello world"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/test.txt")
+      (assert-equal "hello world" (buffer-string)))))
+
+(deftest test-insert-file-contents-returns-list ()
+  "insert-file-contents returns (filename length) list."
+  (with-mock-fs '(("/test.txt" . "hello"))
+    (with-temp-buffer
+      (let ((result (insert-file-contents "/mock:/test.txt")))
+        (assert-equal "/mock:/test.txt" (car result))
+        (assert-equal 5 (cadr result))))))
+
+(deftest test-insert-file-contents-signals-error-for-missing ()
+  "insert-file-contents signals file-missing for nonexistent file."
+  (with-mock-fs '()
+    (with-temp-buffer
+      (assert-raises 'file-missing
+        (insert-file-contents "/mock:/nonexistent.txt")))))
+
+;;; write-region tests
+
+(deftest test-write-region-creates-new-file ()
+  "write-region creates a new file with buffer contents."
+  (with-mock-fs '()
+    (with-temp-buffer
+      (insert "new content")
+      (write-region (point-min) (point-max) "/mock:/newfile.txt"))
+    (assert-true (file-exists-p "/mock:/newfile.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/newfile.txt")
+      (assert-equal "new content" (buffer-string)))))
+
+(deftest test-write-region-overwrites-existing-file ()
+  "write-region overwrites existing file content."
+  (with-mock-fs '(("/existing.txt" . "old"))
+    (with-temp-buffer
+      (insert "new")
+      (write-region (point-min) (point-max) "/mock:/existing.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/existing.txt")
+      (assert-equal "new" (buffer-string)))))
+
+;;; delete-file tests
+
+(deftest test-delete-file-removes-file ()
+  "delete-file removes a file from the mock filesystem."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-true (file-exists-p "/mock:/file.txt"))
+    (delete-file "/mock:/file.txt")
+    (assert-nil (file-exists-p "/mock:/file.txt"))))
+
+(deftest test-delete-file-signals-error-for-missing ()
+  "delete-file signals error for nonexistent file."
+  (with-mock-fs '()
+    (assert-raises 'file-missing
+      (delete-file "/mock:/nonexistent.txt"))))
+
+;;; directory-files tests
+
+(deftest test-directory-files-lists-contents ()
+  "directory-files lists directory contents."
+  (with-mock-fs '(("/dir/" . nil)
+                  ("/dir/a.txt" . "a")
+                  ("/dir/b.txt" . "b"))
+    (let ((files (directory-files "/mock:/dir")))
+      (assert-true (member "a.txt" files))
+      (assert-true (member "b.txt" files)))))
+
+(deftest test-directory-files-with-full-names ()
+  "directory-files with FULL returns absolute paths."
+  (with-mock-fs '(("/dir/" . nil)
+                  ("/dir/file.txt" . "content"))
+    (let ((files (directory-files "/mock:/dir" t)))
+      (assert-true (member "/mock:/dir/file.txt" files)))))
+
+;;; make-directory tests
+
+(deftest test-make-directory-creates-directory ()
+  "make-directory creates a new directory."
+  (with-mock-fs '()
+    (make-directory "/mock:/newdir")
+    (assert-true (file-directory-p "/mock:/newdir"))))
+
+(deftest test-make-directory-with-parents ()
+  "make-directory with PARENTS creates parent directories."
+  (with-mock-fs '()
+    (make-directory "/mock:/a/b/c" t)
+    (assert-true (file-directory-p "/mock:/a"))
+    (assert-true (file-directory-p "/mock:/a/b"))
+    (assert-true (file-directory-p "/mock:/a/b/c"))))
+
+;;; delete-directory tests
+
+(deftest test-delete-directory-removes-empty-dir ()
+  "delete-directory removes an empty directory."
+  (with-mock-fs '(("/emptydir/" . nil))
+    (delete-directory "/mock:/emptydir")
+    (assert-nil (file-exists-p "/mock:/emptydir"))))
+
+;;; copy-file tests
+
+(deftest test-copy-file-copies-content ()
+  "copy-file copies file content to new location."
+  (with-mock-fs '(("/source.txt" . "content"))
+    (copy-file "/mock:/source.txt" "/mock:/dest.txt")
+    (assert-true (file-exists-p "/mock:/dest.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/dest.txt")
+      (assert-equal "content" (buffer-string)))))
+
+;;; rename-file tests
+
+(deftest test-rename-file-moves-file ()
+  "rename-file moves file to new location."
+  (with-mock-fs '(("/old.txt" . "content"))
+    (rename-file "/mock:/old.txt" "/mock:/new.txt")
+    (assert-nil (file-exists-p "/mock:/old.txt"))
+    (assert-true (file-exists-p "/mock:/new.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/new.txt")
+      (assert-equal "content" (buffer-string)))))
+
+;;; make-temp-file integration tests
+
+(deftest test-make-temp-file-works-with-mock-temp-dir ()
+  "make-temp-file creates files in mock filesystem when temporary-file-directory is set."
+  (with-mock-fs '(("/tmp/" . nil))
+    (let ((temporary-file-directory "/mock:/tmp/"))
+      (let ((temp-path (make-temp-file "test-")))
+        ;; make-temp-file returns the full path
+        (assert-true (string-prefix-p "/mock:/tmp/test-" temp-path))
+        ;; File should exist in mock filesystem
+        (assert-true (file-exists-p temp-path))
+        ;; Should be a regular file
+        (assert-true (file-regular-p temp-path))))))
+
+(deftest test-make-temp-file-creates-directory-with-dir-flag ()
+  "make-temp-file with DIR-FLAG creates directory in mock filesystem."
+  (with-mock-fs '(("/tmp/" . nil))
+    (let ((temporary-file-directory "/mock:/tmp/"))
+      (let ((temp-dir (make-temp-file "testdir-" t)))
+        (assert-true (string-prefix-p "/mock:/tmp/testdir-" temp-dir))
+        (assert-true (file-directory-p temp-dir))))))
+
+(provide 'mock-fs-test)
+;;; mock-fs-test.el ends here
