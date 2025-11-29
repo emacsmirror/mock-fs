@@ -423,12 +423,16 @@ For `/mock:/' (root), returns `/mock:/' unchanged."
 
 ;;; Process handling
 ;; When default-directory is a mock path, shell commands would fail.
-;; These handlers redirect to a real directory.
+;; These handlers and advice redirect to a real directory.
+
+(defun mock-fs--real-directory ()
+  "Return a real directory to use for process execution."
+  (or (getenv "HOME") temporary-file-directory "/tmp"))
 
 (defun mock-fs--process-file (program &optional infile buffer display &rest args)
   "Run PROGRAM with a real default-directory instead of mock path.
 Arguments are as in `process-file'."
-  (let ((default-directory (or (getenv "HOME") "/tmp"))
+  (let ((default-directory (mock-fs--real-directory))
         (inhibit-file-name-handlers
          (cons 'mock-fs-file-handler inhibit-file-name-handlers))
         (inhibit-file-name-operation 'process-file))
@@ -439,13 +443,26 @@ Arguments are as in `process-file'."
 (defun mock-fs--start-file-process (name buffer program &rest args)
   "Start PROGRAM with a real default-directory instead of mock path.
 Arguments are as in `start-file-process'."
-  (let ((default-directory (or (getenv "HOME") "/tmp"))
+  (let ((default-directory (mock-fs--real-directory))
         (inhibit-file-name-handlers
          (cons 'mock-fs-file-handler inhibit-file-name-handlers))
         (inhibit-file-name-operation 'start-file-process))
     (apply #'start-file-process name buffer program args)))
 
 (put 'start-file-process 'mock-fs-handler #'mock-fs--start-file-process)
+
+;; Advice for call-process functions (C primitives that don't use file handlers)
+
+(defun mock-fs--call-process-advice (orig-fun &rest args)
+  "Advice to use real directory when `default-directory' is a mock path."
+  (if (and mock-fs--current
+           (string-prefix-p mock-fs--prefix default-directory))
+      (let ((default-directory (mock-fs--real-directory)))
+        (apply orig-fun args))
+    (apply orig-fun args)))
+
+(advice-add 'call-process :around #'mock-fs--call-process-advice)
+(advice-add 'call-process-region :around #'mock-fs--call-process-advice)
 
 ;;; Public API
 

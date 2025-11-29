@@ -448,6 +448,14 @@
         (while (process-live-p proc)
           (sleep-for 0.01))))))
 
+(deftest test-shell-command-to-string-works-with-mock-default-directory ()
+  "shell-command-to-string works when default-directory is a mock path."
+  (with-mock-fs '(("/project/" . nil))
+    (let ((default-directory "/mock:/project/"))
+      ;; Should execute without error via call-process advice
+      (let ((output (shell-command-to-string "echo hello")))
+        (assert-true (string-match-p "hello" output))))))
+
 ;;; make-temp-file integration tests
 
 (deftest test-make-temp-file-works-with-mock-temp-dir ()

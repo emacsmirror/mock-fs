@@ -131,6 +131,8 @@ See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with t
 
 /** Redirects to real directory when =default-directory= is mock/
 
+Shell commands (=call-process=, =shell-command-to-string=, etc.) also work correctly when =default-directory= is a mock path.
+
 * License
 
 GPL-3.0
