@@ -1,12 +1,28 @@
 ;;; mock-fs.el --- Virtual filesystem for Emacs Lisp tests -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2024
+;; Copyright (C) 2025
 
-;; Author: Your Name
-;; Version: 0.1.0
+;; Author: Aldric Giacomoni
+;; Version: 0.9.0
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: testing, files
-;; URL: https://codeberg.org/Trevoke/emacs-filesystem-mock
+;; URL: https://codeberg.org/Trevoke/mock-fs.el
+;; SPDX-License-Identifier: GPL-3.0
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 ;;; Commentary:
 
@@ -86,7 +102,7 @@
 
 (defun mock-fs--file-exists-p (filename)
   "Return t if FILENAME exists in the mock filesystem."
-  (not (null (mock-fs--get-entry filename))))
+  (and (mock-fs--get-entry filename) t))
 
 (put 'file-exists-p 'mock-fs-handler #'mock-fs--file-exists-p)
 
@@ -145,7 +161,7 @@ Point is preserved at its original position (before inserted text)."
 
 (put 'insert-file-contents 'mock-fs-handler #'mock-fs--insert-file-contents)
 
-(defun mock-fs--write-region (start end filename &optional append visit lockname mustbenew)
+(defun mock-fs--write-region (start end filename &optional append visit _lockname _mustbenew)
   "Write region from START to END to FILENAME in mock filesystem.
 APPEND, VISIT, LOCKNAME, MUSTBENEW are as in `write-region'.
 START can also be a string, in which case it is written directly.
@@ -177,7 +193,7 @@ other non-nil values (like `silent') just suppress messages."
 
 (put 'write-region 'mock-fs-handler #'mock-fs--write-region)
 
-(defun mock-fs--delete-file (filename &optional trash)
+(defun mock-fs--delete-file (filename &optional _trash)
   "Delete FILENAME from mock filesystem.
 TRASH is ignored."
   (let ((path (mock-fs--normalize-path filename)))
@@ -187,7 +203,7 @@ TRASH is ignored."
 
 (put 'delete-file 'mock-fs-handler #'mock-fs--delete-file)
 
-(defun mock-fs--directory-files (directory &optional full match nosort count)
+(defun mock-fs--directory-files (directory &optional full match nosort _count)
   "List files in DIRECTORY from mock filesystem.
 FULL, MATCH, NOSORT, COUNT are as in `directory-files'."
   (let* ((dir-path (mock-fs--normalize-path directory))
@@ -217,7 +233,7 @@ FULL, MATCH, NOSORT, COUNT are as in `directory-files'."
 
 (put 'directory-files 'mock-fs-handler #'mock-fs--directory-files)
 
-(defun mock-fs--insert-directory (file switches &optional wildcard full-directory-p)
+(defun mock-fs--insert-directory (file switches &optional _wildcard _full-directory-p)
   "Insert directory listing for FILE into current buffer.
 SWITCHES are ls-style switches (partially supported).
 WILDCARD and FULL-DIRECTORY-P are as in `insert-directory'."
@@ -269,7 +285,7 @@ If PARENTS is non-nil, create parent directories as needed."
 
 (put 'make-directory 'mock-fs-handler #'mock-fs--make-directory)
 
-(defun mock-fs--delete-directory (directory &optional recursive trash)
+(defun mock-fs--delete-directory (directory &optional _recursive _trash)
   "Delete DIRECTORY from mock filesystem.
 RECURSIVE and TRASH are as in `delete-directory'."
   (let ((path (mock-fs--normalize-path directory)))
@@ -279,8 +295,10 @@ RECURSIVE and TRASH are as in `delete-directory'."
 
 (put 'delete-directory 'mock-fs-handler #'mock-fs--delete-directory)
 
-(defun mock-fs--copy-file (file newname &optional ok-if-already-exists keep-time preserve-uid-gid preserve-extended-attributes)
-  "Copy FILE to NEWNAME in mock filesystem."
+(defun mock-fs--copy-file (file newname &optional _ok-if-already-exists keep-time _preserve-uid-gid _preserve-extended-attributes)
+  "Copy FILE to NEWNAME in mock filesystem.
+If KEEP-TIME is non-nil, preserve the original modification time.
+OK-IF-ALREADY-EXISTS is accepted for compatibility but ignored."
   (let ((entry (mock-fs--get-entry file)))
     (unless entry
       (signal 'file-missing (list "Copying" "No such file or directory" file)))
@@ -294,8 +312,9 @@ RECURSIVE and TRASH are as in `delete-directory'."
 
 (put 'copy-file 'mock-fs-handler #'mock-fs--copy-file)
 
-(defun mock-fs--rename-file (file newname &optional ok-if-already-exists)
-  "Rename FILE to NEWNAME in mock filesystem."
+(defun mock-fs--rename-file (file newname &optional _ok-if-already-exists)
+  "Rename FILE to NEWNAME in mock filesystem.
+OK-IF-ALREADY-EXISTS is accepted for compatibility but ignored."
   (let ((entry (mock-fs--get-entry file)))
     (unless entry
       (signal 'file-missing (list "Renaming" "No such file or directory" file)))
@@ -306,10 +325,11 @@ RECURSIVE and TRASH are as in `delete-directory'."
 
 (put 'rename-file 'mock-fs-handler #'mock-fs--rename-file)
 
-(defun mock-fs--file-truename (filename &optional counter prev-dirs)
+(defun mock-fs--file-truename (filename &optional _counter _prev-dirs)
   "Return the true name of FILENAME in mock filesystem.
-Since mock filesystem doesn't support symlinks, this just normalizes the path.
-COUNTER and PREV-DIRS are ignored (used for symlink loop detection in real impl)."
+Since mock filesystem doesn't support symlinks, this just normalizes
+the path.  COUNTER and PREV-DIRS are ignored (used for symlink loop
+detection in real impl)."
   (let* ((stripped (mock-fs--strip-prefix filename))
          ;; Expand to handle . and .. components
          (expanded (expand-file-name stripped)))
@@ -317,12 +337,12 @@ COUNTER and PREV-DIRS are ignored (used for symlink loop detection in real impl)
 
 (put 'file-truename 'mock-fs-handler #'mock-fs--file-truename)
 
-(defun mock-fs--expand-file-name (name &optional default-directory)
+(defun mock-fs--expand-file-name (name &optional dir)
   "Expand NAME in mock filesystem context.
-DEFAULT-DIRECTORY is used if NAME is relative."
+DIR is used as the default directory if NAME is relative."
   (let* ((name-has-prefix (string-prefix-p mock-fs--prefix name))
-         (default-has-prefix (and default-directory
-                                  (string-prefix-p mock-fs--prefix default-directory)))
+         (default-has-prefix (and dir
+                                  (string-prefix-p mock-fs--prefix dir)))
          (name-is-absolute (and (not name-has-prefix)
                                 (file-name-absolute-p name)))
          (stripped-name (if name-has-prefix
@@ -331,8 +351,8 @@ DEFAULT-DIRECTORY is used if NAME is relative."
                               (if (string-empty-p s) "/" s))
                           name))
          (stripped-default (if default-has-prefix
-                               (mock-fs--strip-prefix default-directory)
-                             default-directory)))
+                               (mock-fs--strip-prefix dir)
+                             dir)))
     ;; Use real expand-file-name with inhibited handler
     (let ((inhibit-file-name-handlers
            (cons 'mock-fs-file-handler inhibit-file-name-handlers))
@@ -352,7 +372,7 @@ DEFAULT-DIRECTORY is used if NAME is relative."
 (defun mock-fs--file-readable-p (filename)
   "Return t if FILENAME is readable in the mock filesystem.
 A file is readable if it exists."
-  (not (null (mock-fs--get-entry filename))))
+  (and (mock-fs--get-entry filename) t))
 
 (put 'file-readable-p 'mock-fs-handler #'mock-fs--file-readable-p)
 
@@ -368,7 +388,7 @@ A file is writable if it exists, or if its parent directory exists
 
 (put 'file-writable-p 'mock-fs-handler #'mock-fs--file-writable-p)
 
-(defun mock-fs--file-modes (filename &optional flag)
+(defun mock-fs--file-modes (filename &optional _flag)
   "Return the mode bits of FILENAME in mock filesystem.
 FLAG is ignored (used for symlink handling in real impl).
 Returns nil if file does not exist."
@@ -381,7 +401,7 @@ Returns nil if file does not exist."
 
 (put 'file-modes 'mock-fs-handler #'mock-fs--file-modes)
 
-(defun mock-fs--set-file-modes (filename mode &optional flag)
+(defun mock-fs--set-file-modes (filename mode &optional _flag)
   "Set the mode bits of FILENAME to MODE in mock filesystem.
 FLAG is ignored (used for symlink handling in real impl)."
   (let ((entry (mock-fs--get-entry filename)))
@@ -461,8 +481,8 @@ For `/mock:/' (root), returns `/mock:/' unchanged."
   (or (getenv "HOME") temporary-file-directory "/tmp"))
 
 (defun mock-fs--process-file (program &optional infile buffer display &rest args)
-  "Run PROGRAM with a real default-directory instead of mock path.
-Arguments are as in `process-file'."
+  "Run PROGRAM with a real `default-directory' instead of mock path.
+INFILE, BUFFER, DISPLAY, and ARGS are as in `process-file'."
   (let ((default-directory (mock-fs--real-directory))
         (inhibit-file-name-handlers
          (cons 'mock-fs-file-handler inhibit-file-name-handlers))
@@ -472,8 +492,8 @@ Arguments are as in `process-file'."
 (put 'process-file 'mock-fs-handler #'mock-fs--process-file)
 
 (defun mock-fs--start-file-process (name buffer program &rest args)
-  "Start PROGRAM with a real default-directory instead of mock path.
-Arguments are as in `start-file-process'."
+  "Start PROGRAM with a real `default-directory' instead of mock path.
+NAME, BUFFER, and ARGS are as in `start-file-process'."
   (let ((default-directory (mock-fs--real-directory))
         (inhibit-file-name-handlers
          (cons 'mock-fs-file-handler inhibit-file-name-handlers))
@@ -485,15 +505,24 @@ Arguments are as in `start-file-process'."
 ;; Advice for call-process functions (C primitives that don't use file handlers)
 
 (defun mock-fs--call-process-advice (orig-fun &rest args)
-  "Advice to use real directory when `default-directory' is a mock path."
+  "Advice for ORIG-FUN to use real directory when in mock path.
+ARGS are passed to ORIG-FUN.  When `default-directory' is a mock
+path, redirects to a real directory."
   (if (and mock-fs--current
            (string-prefix-p mock-fs--prefix default-directory))
       (let ((default-directory (mock-fs--real-directory)))
         (apply orig-fun args))
     (apply orig-fun args)))
 
-(advice-add 'call-process :around #'mock-fs--call-process-advice)
-(advice-add 'call-process-region :around #'mock-fs--call-process-advice)
+(defun mock-fs--install-advice ()
+  "Install advice for `call-process' functions."
+  (advice-add 'call-process :around #'mock-fs--call-process-advice)
+  (advice-add 'call-process-region :around #'mock-fs--call-process-advice))
+
+(defun mock-fs--remove-advice ()
+  "Remove advice from `call-process' functions."
+  (advice-remove 'call-process #'mock-fs--call-process-advice)
+  (advice-remove 'call-process-region #'mock-fs--call-process-advice))
 
 ;;; Public API
 
@@ -520,7 +549,8 @@ Arguments are as in `start-file-process'."
 (defmacro with-mock-fs (init &rest body)
   "Execute BODY with a mock filesystem initialized from INIT.
 INIT can be either:
-- An alist of (path . content) pairs where content is a string or nil for directories
+- An alist of (path . content) pairs where content is a string or
+  nil for directories
 - A hash-table (from `mock-fs-create')"
   (declare (indent 1))
   `(let ((mock-fs--current
@@ -535,7 +565,10 @@ INIT can be either:
                       (mock-fs-add-directory fs path)
                     (mock-fs-add-file fs path content))))
               fs))))
-     ,@body))
+     (mock-fs--install-advice)
+     (unwind-protect
+         (progn ,@body)
+       (mock-fs--remove-advice))))
 
 (provide 'mock-fs)
 ;;; mock-fs.el ends here
