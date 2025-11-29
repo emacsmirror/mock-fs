@@ -14,6 +14,7 @@
 @finalout
 @titlepage
 @title Mock-FS User Guide
+@author Aldric Giacomoni
 @end titlepage
 
 @contents
@@ -328,15 +329,33 @@ For dynamic setup, use the builder API:
 
 Mock-FS intercepts these standard Emacs file operations:
 
-@multitable {aaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
+@multitable {aaaaaaaaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
 @headitem Operation
 @tab What it does
 @item @samp{file-exists-p}
 @tab Check if file/directory exists
 @item @samp{file-directory-p}
 @tab Check if path is a directory
+@item @samp{file-accessible-directory-p}
+@tab Check if dir is accessible
 @item @samp{file-regular-p}
 @tab Check if path is a regular file
+@item @samp{file-readable-p}
+@tab Check if file is readable
+@item @samp{file-writable-p}
+@tab Check if file/location writable
+@item @samp{file-attributes}
+@tab Get file metadata (size, times)
+@item @samp{file-modes}
+@tab Get file permission bits
+@item @samp{set-file-modes}
+@tab Set file permission bits
+@item @samp{file-truename}
+@tab Resolve path (normalize)
+@item @samp{expand-file-name}
+@tab Expand relative paths
+@item @samp{directory-file-name}
+@tab Remove trailing slash
 @item @samp{insert-file-contents}
 @tab Read file into buffer
 @item @samp{write-region}
@@ -345,6 +364,8 @@ Mock-FS intercepts these standard Emacs file operations:
 @tab Remove a file
 @item @samp{directory-files}
 @tab List directory contents
+@item @samp{insert-directory}
+@tab Insert directory listing
 @item @samp{make-directory}
 @tab Create directory
 @item @samp{delete-directory}
@@ -356,6 +377,8 @@ Mock-FS intercepts these standard Emacs file operations:
 @end multitable
 
 Higher-level operations that use these (like @samp{make-temp-file}, @samp{with-temp-file}, JSON/YAML readers) work automatically.
+
+Process-related operations (@samp{process-file}, @samp{start-file-process}) are redirected to use a real directory when @samp{default-directory} is a mock path, so shell commands work correctly.
 
 @node Common Patterns
 @unnumbered Common Patterns

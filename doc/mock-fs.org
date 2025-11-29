@@ -1,6 +1,14 @@
 #+TITLE: Mock-FS User Guide
-#+AUTHOR:
+#+AUTHOR: Aldric Giacomoni
 #+OPTIONS: toc:2 num:nil
+#+SPDX-License-Identifier: GPL-3.0
+
+# Copyright (C) 2025 Aldric Giacomoni
+#
+# This document is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
 
 * What is Mock-FS?
 

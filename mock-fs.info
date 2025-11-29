@@ -337,22 +337,36 @@ What Operations Are Supported?
 
 Mock-FS intercepts these standard Emacs file operations:
 
-Operation                What it does
------------------------------------------------------------
-‘file-exists-p’          Check if file/directory exists
-‘file-directory-p’       Check if path is a directory
-‘file-regular-p’         Check if path is a regular file
-‘insert-file-contents’   Read file into buffer
-‘write-region’           Write buffer region to file
-‘delete-file’            Remove a file
-‘directory-files’        List directory contents
-‘make-directory’         Create directory
-‘delete-directory’       Remove directory
-‘copy-file’              Copy file to new location
-‘rename-file’            Move/rename file
+Operation                       What it does
+------------------------------------------------------------------
+‘file-exists-p’                 Check if file/directory exists
+‘file-directory-p’              Check if path is a directory
+‘file-accessible-directory-p’   Check if dir is accessible
+‘file-regular-p’                Check if path is a regular file
+‘file-readable-p’               Check if file is readable
+‘file-writable-p’               Check if file/location writable
+‘file-attributes’               Get file metadata (size, times)
+‘file-modes’                    Get file permission bits
+‘set-file-modes’                Set file permission bits
+‘file-truename’                 Resolve path (normalize)
+‘expand-file-name’              Expand relative paths
+‘directory-file-name’           Remove trailing slash
+‘insert-file-contents’          Read file into buffer
+‘write-region’                  Write buffer region to file
+‘delete-file’                   Remove a file
+‘directory-files’               List directory contents
+‘insert-directory’              Insert directory listing
+‘make-directory’                Create directory
+‘delete-directory’              Remove directory
+‘copy-file’                     Copy file to new location
+‘rename-file’                   Move/rename file
 
    Higher-level operations that use these (like ‘make-temp-file’,
 ‘with-temp-file’, JSON/YAML readers) work automatically.
+
+   Process-related operations (‘process-file’, ‘start-file-process’) are
+redirected to use a real directory when ‘default-directory’ is a mock
+path, so shell commands work correctly.
 
 
 File: mock-fs.info,  Node: Common Patterns,  Next: Reference,  Prev: What Operations Are Supported?,  Up: Top
@@ -533,18 +547,18 @@ Node: Two Ways to Set Up the Filesystem8880
 Node: Declarative (Simple Cases)9177
 Node: Builder (Complex Cases)9843
 Node: What Operations Are Supported?10459
-Node: Common Patterns11524
-Node: Pattern Test Fixture Files11801
-Node: Pattern Verify Side Effects12322
-Node: Pattern Test Error Handling12890
-Node: Pattern Isolate Tests13378
-Node: Reference13854
-Node: with-mock-fs14076
-Node: mock-fs-create14465
-Node: mock-fs-add-file14727
-Node: mock-fs-add-directory14977
-Node: Error Signals15218
-Node: Limitations15534
+Node: Common Patterns12432
+Node: Pattern Test Fixture Files12709
+Node: Pattern Verify Side Effects13230
+Node: Pattern Test Error Handling13798
+Node: Pattern Isolate Tests14286
+Node: Reference14762
+Node: with-mock-fs14984
+Node: mock-fs-create15373
+Node: mock-fs-add-file15635
+Node: mock-fs-add-directory15885
+Node: Error Signals16126
+Node: Limitations16442
 
 End Tag Table
 
