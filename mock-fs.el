@@ -149,7 +149,9 @@ Point is preserved at its original position (before inserted text)."
   "Write region from START to END to FILENAME in mock filesystem.
 APPEND, VISIT, LOCKNAME, MUSTBENEW are as in `write-region'.
 START can also be a string, in which case it is written directly.
-If START and END are nil, write the entire buffer."
+If START and END are nil, write the entire buffer.
+VISIT semantics: t means visit file, string means visit with that name,
+other non-nil values (like `silent') just suppress messages."
   (let ((content (cond
                   ((stringp start) start)
                   ((and (null start) (null end))
@@ -167,8 +169,10 @@ If START and END are nil, write the entire buffer."
                                  :mtime (current-time)
                                  :permissions #o644)
              mock-fs--current)
-    (when (and visit (not (eq visit t)))
-      (set-visited-file-name filename))
+    ;; VISIT: t means visit file, string means visit with that name
+    ;; Other non-nil values (like 'silent) just suppress messages, don't visit
+    (when (or (eq visit t) (stringp visit))
+      (set-visited-file-name (if (stringp visit) visit filename)))
     nil))
 
 (put 'write-region 'mock-fs-handler #'mock-fs--write-region)

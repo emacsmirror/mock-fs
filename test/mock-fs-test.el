@@ -146,6 +146,24 @@
       (insert-file-contents "/mock:/whole.txt")
       (assert-equal "entire buffer content" (buffer-string)))))
 
+(deftest test-write-region-with-silent-visit-does-not-set-visited-name ()
+  "write-region with VISIT='silent should not set visited file name."
+  (with-mock-fs '()
+    (with-temp-buffer
+      (insert "content")
+      (let ((original-name buffer-file-name))
+        (write-region nil nil "/mock:/file.txt" nil 'silent)
+        ;; buffer-file-name should be unchanged (still nil for temp buffer)
+        (assert-equal original-name buffer-file-name)))))
+
+(deftest test-write-region-with-visit-t-sets-visited-name ()
+  "write-region with VISIT=t should set visited file name."
+  (with-mock-fs '()
+    (with-temp-buffer
+      (insert "content")
+      (write-region nil nil "/mock:/file.txt" nil t)
+      (assert-equal "/mock:/file.txt" buffer-file-name))))
+
 ;;; delete-file tests
 
 (deftest test-delete-file-removes-file ()
