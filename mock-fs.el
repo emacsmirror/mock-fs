@@ -114,7 +114,8 @@ A directory is accessible if it exists."
 
 (defun mock-fs--insert-file-contents (filename &optional visit beg end replace)
   "Insert contents of FILENAME into current buffer.
-VISIT, BEG, END, REPLACE are as in `insert-file-contents'."
+VISIT, BEG, END, REPLACE are as in `insert-file-contents'.
+Point is preserved at its original position (before inserted text)."
   (let ((entry (mock-fs--get-entry filename)))
     (unless entry
       ;; Match real Emacs behavior: set buffer-file-name before signaling error
@@ -125,13 +126,18 @@ VISIT, BEG, END, REPLACE are as in `insert-file-contents'."
         (set-buffer-modified-p nil))
       (signal 'file-missing (list "Opening input file" "No such file or directory" filename)))
     (let* ((content (mock-fs-entry-content entry))
-           (len (length content)))
+           (len (length content))
+           (pt (point)))
       (when (and beg end)
         (setq content (substring content beg end))
         (setq len (length content)))
       (when replace
-        (erase-buffer))
+        (erase-buffer)
+        (setq pt (point-min)))
       (insert content)
+      ;; Preserve point position (insert moves point to end of inserted text,
+      ;; but insert-file-contents should leave point at start)
+      (goto-char pt)
       (when visit
         (set-visited-file-name filename)
         (set-buffer-modified-p nil))

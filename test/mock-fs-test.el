@@ -101,6 +101,18 @@
       (assert-raises 'file-missing
         (insert-file-contents "/mock:/nonexistent.txt")))))
 
+(deftest test-insert-file-contents-preserves-point ()
+  "insert-file-contents leaves point at start of inserted text."
+  (with-mock-fs '(("/test.txt" . "inserted"))
+    (with-temp-buffer
+      (insert "before")
+      (let ((pt (point)))
+        (insert-file-contents "/mock:/test.txt")
+        ;; Point should be at same position (start of inserted text)
+        (assert-equal pt (point))
+        ;; Buffer should have both strings
+        (assert-equal "beforeinserted" (buffer-string))))))
+
 ;;; write-region tests
 
 (deftest test-write-region-creates-new-file ()
