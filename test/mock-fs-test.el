@@ -43,6 +43,23 @@
   (with-mock-fs '()
     (assert-nil (file-directory-p "/mock:/nonexistent"))))
 
+;;; file-accessible-directory-p tests
+
+(deftest test-file-accessible-directory-p-returns-true-for-directory ()
+  "file-accessible-directory-p returns t for a directory."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-true (file-accessible-directory-p "/mock:/mydir/"))))
+
+(deftest test-file-accessible-directory-p-returns-nil-for-file ()
+  "file-accessible-directory-p returns nil for a regular file."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-nil (file-accessible-directory-p "/mock:/file.txt"))))
+
+(deftest test-file-accessible-directory-p-returns-nil-for-missing ()
+  "file-accessible-directory-p returns nil for nonexistent path."
+  (with-mock-fs '()
+    (assert-nil (file-accessible-directory-p "/mock:/nonexistent"))))
+
 ;;; file-regular-p tests
 
 (deftest test-file-regular-p-returns-true-for-file ()

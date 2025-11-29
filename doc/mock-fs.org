@@ -218,6 +218,7 @@ Mock-FS intercepts these standard Emacs file operations:
 |---------------------+---------------------------------|
 | =file-exists-p=     | Check if file/directory exists  |
 | =file-directory-p=  | Check if path is a directory    |
+| =file-accessible-directory-p= | Check if dir is accessible |
 | =file-regular-p=    | Check if path is a regular file |
 | =file-readable-p=   | Check if file is readable       |
 | =file-writable-p=   | Check if file/location writable |

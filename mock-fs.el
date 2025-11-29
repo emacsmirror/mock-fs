@@ -97,6 +97,14 @@
 
 (put 'file-directory-p 'mock-fs-handler #'mock-fs--file-directory-p)
 
+(defun mock-fs--file-accessible-directory-p (filename)
+  "Return t if FILENAME is an accessible directory in the mock filesystem.
+A directory is accessible if it exists."
+  (let ((entry (mock-fs--get-entry filename)))
+    (and entry (eq (mock-fs-entry-content entry) 'directory))))
+
+(put 'file-accessible-directory-p 'mock-fs-handler #'mock-fs--file-accessible-directory-p)
+
 (defun mock-fs--file-regular-p (filename)
   "Return t if FILENAME is a regular file in the mock filesystem."
   (let ((entry (mock-fs--get-entry filename)))

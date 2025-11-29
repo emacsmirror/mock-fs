@@ -105,6 +105,7 @@ See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with t
 |------------------------+--------|
 | =file-exists-p=        | Yes    |
 | =file-directory-p=     | Yes    |
+| =file-accessible-directory-p= | Yes |
 | =file-regular-p=       | Yes    |
 | =file-readable-p=      | Yes    |
 | =file-writable-p=      | Yes    |
