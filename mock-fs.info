@@ -1,6 +1,17 @@
 This is mock-fs.info, produced by makeinfo version 7.2 from
 mock-fs.texi.
 
+Copyright (C) 2025-2025 Aldric Giacomoni <trevoke@gmail.com>
+
+   You can redistribute this document and/or modify it under the terms
+of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+   This document is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+General Public License for more details.
 INFO-DIR-SECTION Misc
 START-INFO-DIR-ENTRY
 * (mock-fs).            Mock-FS User Guide.
@@ -532,33 +543,33 @@ Limitations
 
 
 Tag Table:
-Node: Top182
-Node: What is Mock-FS?1227
-Node: Your First Mock Filesystem (2 minutes)1765
-Node: Understanding the /mock Prefix2710
-Node: Tutorial Testing File Operations3531
-Node: Scenario Testing a Config Reader3881
-Node: Scenario Testing File Writers4820
-Node: Scenario Testing Directory Operations5795
-Node: Tutorial Testing with Temporary Files6802
-Node: How Temp Files Work7223
-Node: Creating Temp Directories8416
-Node: Two Ways to Set Up the Filesystem8880
-Node: Declarative (Simple Cases)9177
-Node: Builder (Complex Cases)9843
-Node: What Operations Are Supported?10459
-Node: Common Patterns12432
-Node: Pattern Test Fixture Files12709
-Node: Pattern Verify Side Effects13230
-Node: Pattern Test Error Handling13798
-Node: Pattern Isolate Tests14286
-Node: Reference14762
-Node: with-mock-fs14984
-Node: mock-fs-create15373
-Node: mock-fs-add-file15635
-Node: mock-fs-add-directory15885
-Node: Error Signals16126
-Node: Limitations16442
+Node: Top706
+Node: What is Mock-FS?1751
+Node: Your First Mock Filesystem (2 minutes)2289
+Node: Understanding the /mock Prefix3234
+Node: Tutorial Testing File Operations4055
+Node: Scenario Testing a Config Reader4405
+Node: Scenario Testing File Writers5344
+Node: Scenario Testing Directory Operations6319
+Node: Tutorial Testing with Temporary Files7326
+Node: How Temp Files Work7747
+Node: Creating Temp Directories8940
+Node: Two Ways to Set Up the Filesystem9404
+Node: Declarative (Simple Cases)9701
+Node: Builder (Complex Cases)10367
+Node: What Operations Are Supported?10983
+Node: Common Patterns12956
+Node: Pattern Test Fixture Files13233
+Node: Pattern Verify Side Effects13754
+Node: Pattern Test Error Handling14322
+Node: Pattern Isolate Tests14810
+Node: Reference15286
+Node: with-mock-fs15508
+Node: mock-fs-create15897
+Node: mock-fs-add-file16159
+Node: mock-fs-add-directory16409
+Node: Error Signals16650
+Node: Limitations16966
 
 End Tag Table
 
