@@ -220,6 +220,122 @@
             (assert-equal "def hello():\n    print('hi')" (buffer-string)))
         (kill-buffer buf)))))
 
+;;; file-truename tests
+
+(deftest test-file-truename-returns-normalized-path ()
+  "file-truename returns the normalized absolute path."
+  (with-mock-fs '(("/home/user/file.txt" . "content"))
+    (assert-equal "/mock:/home/user/file.txt"
+                  (file-truename "/mock:/home/user/file.txt"))))
+
+(deftest test-file-truename-resolves-dot-components ()
+  "file-truename resolves . and .. in paths."
+  (with-mock-fs '(("/home/user/file.txt" . "content"))
+    (assert-equal "/mock:/home/user/file.txt"
+                  (file-truename "/mock:/home/user/./file.txt"))
+    (assert-equal "/mock:/home/file.txt"
+                  (file-truename "/mock:/home/user/../file.txt"))))
+
+;;; expand-file-name tests
+
+(deftest test-expand-file-name-with-absolute-mock-path ()
+  "expand-file-name returns normalized path for absolute /mock: paths."
+  (with-mock-fs '(("/home/user/file.txt" . "content"))
+    (assert-equal "/mock:/home/user/file.txt"
+                  (expand-file-name "/mock:/home/user/file.txt"))))
+
+(deftest test-expand-file-name-with-relative-path-and-mock-default ()
+  "expand-file-name expands relative paths against /mock: default-directory."
+  (with-mock-fs '(("/home/user/" . nil))
+    (assert-equal "/mock:/home/user/file.txt"
+                  (expand-file-name "file.txt" "/mock:/home/user/"))))
+
+(deftest test-expand-file-name-resolves-dot-components ()
+  "expand-file-name resolves . and .. components."
+  (with-mock-fs '()
+    (assert-equal "/mock:/home/file.txt"
+                  (expand-file-name "/mock:/home/user/../file.txt"))
+    (assert-equal "/mock:/home/user/file.txt"
+                  (expand-file-name "/mock:/home/user/./file.txt"))))
+
+(deftest test-expand-file-name-absolute-real-path-with-mock-default ()
+  "expand-file-name does not add /mock: to absolute real paths."
+  (with-mock-fs '()
+    ;; An absolute real path should stay real even if default-directory is mock
+    (assert-equal "/tmp/foo"
+                  (expand-file-name "/tmp/foo" "/mock:/some/dir/"))))
+
+(deftest test-expand-file-name-mock-root ()
+  "expand-file-name handles /mock: (bare prefix) correctly."
+  (with-mock-fs '()
+    (assert-equal "/mock:/"
+                  (expand-file-name "/mock:" nil))))
+
+;;; file-readable-p tests
+
+(deftest test-file-readable-p-returns-true-for-existing-file ()
+  "file-readable-p returns t for files that exist."
+  (with-mock-fs '(("/readable.txt" . "content"))
+    (assert-true (file-readable-p "/mock:/readable.txt"))))
+
+(deftest test-file-readable-p-returns-nil-for-missing-file ()
+  "file-readable-p returns nil for nonexistent files."
+  (with-mock-fs '()
+    (assert-nil (file-readable-p "/mock:/nonexistent.txt"))))
+
+(deftest test-file-readable-p-returns-true-for-directory ()
+  "file-readable-p returns t for directories."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-true (file-readable-p "/mock:/mydir/"))))
+
+;;; file-attributes tests
+
+(deftest test-file-attributes-returns-nil-for-missing ()
+  "file-attributes returns nil for nonexistent files."
+  (with-mock-fs '()
+    (assert-nil (file-attributes "/mock:/nonexistent.txt"))))
+
+(deftest test-file-attributes-returns-list-for-file ()
+  "file-attributes returns attribute list for existing file."
+  (with-mock-fs '(("/file.txt" . "hello"))
+    (let ((attrs (file-attributes "/mock:/file.txt")))
+      (assert-true (listp attrs))
+      (assert-equal 12 (length attrs))
+      ;; Element 0: nil for regular file
+      (assert-nil (nth 0 attrs))
+      ;; Element 7: size
+      (assert-equal 5 (nth 7 attrs))
+      ;; Element 8: mode string starts with -
+      (assert-true (string-prefix-p "-" (nth 8 attrs))))))
+
+(deftest test-file-attributes-returns-t-for-directory ()
+  "file-attributes returns t as first element for directories."
+  (with-mock-fs '(("/mydir/" . nil))
+    (let ((attrs (file-attributes "/mock:/mydir/")))
+      (assert-true (nth 0 attrs))
+      ;; Mode string starts with d
+      (assert-true (string-prefix-p "d" (nth 8 attrs))))))
+
+(deftest test-file-attributes-mode-string-format ()
+  "file-attributes returns properly formatted mode string."
+  (with-mock-fs '(("/file.txt" . "x"))
+    (let* ((attrs (file-attributes "/mock:/file.txt"))
+           (mode (nth 8 attrs)))
+      ;; Default file permissions are #o644 = -rw-r--r--
+      (assert-equal "-rw-r--r--" mode))))
+
+;;; directory-file-name tests
+
+(deftest test-directory-file-name-preserves-mock-root ()
+  "directory-file-name preserves /mock:/ as root."
+  (with-mock-fs '()
+    (assert-equal "/mock:/" (directory-file-name "/mock:/"))))
+
+(deftest test-directory-file-name-strips-trailing-slash ()
+  "directory-file-name strips trailing slash from non-root paths."
+  (with-mock-fs '(("/foo/" . nil))
+    (assert-equal "/mock:/foo" (directory-file-name "/mock:/foo/"))))
+
 ;;; make-temp-file integration tests
 
 (deftest test-make-temp-file-works-with-mock-temp-dir ()

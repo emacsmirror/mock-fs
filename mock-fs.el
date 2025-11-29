@@ -250,6 +250,117 @@ RECURSIVE and TRASH are as in `delete-directory'."
 
 (put 'rename-file 'mock-fs-handler #'mock-fs--rename-file)
 
+(defun mock-fs--file-truename (filename &optional counter prev-dirs)
+  "Return the true name of FILENAME in mock filesystem.
+Since mock filesystem doesn't support symlinks, this just normalizes the path.
+COUNTER and PREV-DIRS are ignored (used for symlink loop detection in real impl)."
+  (let* ((stripped (mock-fs--strip-prefix filename))
+         ;; Expand to handle . and .. components
+         (expanded (expand-file-name stripped)))
+    (concat mock-fs--prefix expanded)))
+
+(put 'file-truename 'mock-fs-handler #'mock-fs--file-truename)
+
+(defun mock-fs--expand-file-name (name &optional default-directory)
+  "Expand NAME in mock filesystem context.
+DEFAULT-DIRECTORY is used if NAME is relative."
+  (let* ((name-has-prefix (string-prefix-p mock-fs--prefix name))
+         (default-has-prefix (and default-directory
+                                  (string-prefix-p mock-fs--prefix default-directory)))
+         (name-is-absolute (and (not name-has-prefix)
+                                (file-name-absolute-p name)))
+         (stripped-name (if name-has-prefix
+                            (let ((s (mock-fs--strip-prefix name)))
+                              ;; Handle /mock: -> "/" (root of mock fs)
+                              (if (string-empty-p s) "/" s))
+                          name))
+         (stripped-default (if default-has-prefix
+                               (mock-fs--strip-prefix default-directory)
+                             default-directory)))
+    ;; Use real expand-file-name with inhibited handler
+    (let ((inhibit-file-name-handlers
+           (cons 'mock-fs-file-handler inhibit-file-name-handlers))
+          (inhibit-file-name-operation 'expand-file-name))
+      (let ((expanded (expand-file-name stripped-name stripped-default)))
+        ;; Only add /mock: prefix if the result should be in mock filesystem:
+        ;; - NAME has /mock: prefix, OR
+        ;; - NAME is relative and DEFAULT-DIRECTORY has /mock: prefix
+        ;; If NAME is absolute without /mock: prefix, it's a real path.
+        (if (or name-has-prefix
+                (and (not name-is-absolute) default-has-prefix))
+            (concat mock-fs--prefix expanded)
+          expanded)))))
+
+(put 'expand-file-name 'mock-fs-handler #'mock-fs--expand-file-name)
+
+(defun mock-fs--file-readable-p (filename)
+  "Return t if FILENAME is readable in the mock filesystem.
+A file is readable if it exists."
+  (not (null (mock-fs--get-entry filename))))
+
+(put 'file-readable-p 'mock-fs-handler #'mock-fs--file-readable-p)
+
+(defun mock-fs--format-modes (perms is-dir)
+  "Format PERMS integer as a mode string like \"-rwxr-xr-x\".
+IS-DIR controls the first character."
+  (concat
+   (if is-dir "d" "-")
+   (if (> (logand perms #o400) 0) "r" "-")
+   (if (> (logand perms #o200) 0) "w" "-")
+   (if (> (logand perms #o100) 0) "x" "-")
+   (if (> (logand perms #o040) 0) "r" "-")
+   (if (> (logand perms #o020) 0) "w" "-")
+   (if (> (logand perms #o010) 0) "x" "-")
+   (if (> (logand perms #o004) 0) "r" "-")
+   (if (> (logand perms #o002) 0) "w" "-")
+   (if (> (logand perms #o001) 0) "x" "-")))
+
+(defun mock-fs--file-attributes (filename &optional id-format)
+  "Return attributes of FILENAME in mock filesystem.
+ID-FORMAT controls uid/gid format: `string' for names, otherwise integers.
+Returns nil if file does not exist."
+  (let ((entry (mock-fs--get-entry filename)))
+    (when entry
+      (let* ((is-dir (eq (mock-fs-entry-content entry) 'directory))
+             (content (mock-fs-entry-content entry))
+             (size (if is-dir 0 (length content)))
+             (mtime (or (mock-fs-entry-mtime entry) (current-time)))
+             (perms (or (mock-fs-entry-permissions entry)
+                        (if is-dir #o755 #o644)))
+             (uid (if (eq id-format 'string)
+                      (user-login-name)
+                    (user-uid)))
+             (gid (if (eq id-format 'string)
+                      (number-to-string (group-gid))
+                    (group-gid))))
+        (list
+         (if is-dir t nil)                    ; 0: file type (t=dir, nil=file)
+         1                                    ; 1: link count
+         uid                                  ; 2: uid
+         gid                                  ; 3: gid
+         mtime                                ; 4: access time
+         mtime                                ; 5: modification time
+         mtime                                ; 6: status change time
+         size                                 ; 7: size in bytes
+         (mock-fs--format-modes perms is-dir) ; 8: mode string
+         nil                                  ; 9: gid change flag
+         (sxhash filename)                    ; 10: inode
+         0)))))                               ; 11: device
+
+(put 'file-attributes 'mock-fs-handler #'mock-fs--file-attributes)
+
+(defun mock-fs--directory-file-name (dirname)
+  "Return DIRNAME without trailing slash, except for mock root.
+For `/mock:/' (root), returns `/mock:/' unchanged."
+  (let ((stripped (mock-fs--strip-prefix dirname)))
+    (if (string= stripped "/")
+        ;; Root of mock filesystem - keep as is
+        (concat mock-fs--prefix "/")
+      ;; Non-root - strip trailing slash
+      (concat mock-fs--prefix (directory-file-name stripped)))))
+
+(put 'directory-file-name 'mock-fs-handler #'mock-fs--directory-file-name)
+
 ;;; Public API
 
 (defun mock-fs-create ()

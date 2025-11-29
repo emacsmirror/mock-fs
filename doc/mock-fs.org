@@ -219,6 +219,11 @@ Mock-FS intercepts these standard Emacs file operations:
 | =file-exists-p=     | Check if file/directory exists  |
 | =file-directory-p=  | Check if path is a directory    |
 | =file-regular-p=    | Check if path is a regular file |
+| =file-readable-p=   | Check if file is readable       |
+| =file-attributes=   | Get file metadata (size, times) |
+| =file-truename=     | Resolve path (normalize)        |
+| =expand-file-name=  | Expand relative paths           |
+| =directory-file-name= | Remove trailing slash         |
 | =insert-file-contents= | Read file into buffer        |
 | =write-region=      | Write buffer region to file     |
 | =delete-file=       | Remove a file                   |
