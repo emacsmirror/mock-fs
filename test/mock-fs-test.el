@@ -197,6 +197,16 @@
     (let ((files (directory-files "/mock:/dir" t)))
       (assert-true (member "/mock:/dir/file.txt" files)))))
 
+(deftest test-insert-directory-lists-files ()
+  "insert-directory inserts directory listing into buffer."
+  (with-mock-fs '(("/dir/" . nil)
+                  ("/dir/a.txt" . "aaa")
+                  ("/dir/b.txt" . "bbb"))
+    (with-temp-buffer
+      (insert-directory "/mock:/dir/" nil)
+      (assert-true (string-match-p "a.txt" (buffer-string)))
+      (assert-true (string-match-p "b.txt" (buffer-string))))))
+
 ;;; make-directory tests
 
 (deftest test-make-directory-creates-directory ()

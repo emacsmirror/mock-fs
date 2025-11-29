@@ -217,6 +217,33 @@ FULL, MATCH, NOSORT, COUNT are as in `directory-files'."
 
 (put 'directory-files 'mock-fs-handler #'mock-fs--directory-files)
 
+(defun mock-fs--insert-directory (file switches &optional wildcard full-directory-p)
+  "Insert directory listing for FILE into current buffer.
+SWITCHES are ls-style switches (partially supported).
+WILDCARD and FULL-DIRECTORY-P are as in `insert-directory'."
+  (let* ((dir-path (mock-fs--normalize-path file))
+         (files (mock-fs--directory-files file nil nil t))
+         (long-format (and switches (string-match-p "l" switches))))
+    (dolist (f files)
+      (if long-format
+          (let* ((full-path (concat mock-fs--prefix dir-path "/" f))
+                 (entry (mock-fs--get-entry full-path))
+                 (is-dir (and entry (eq (mock-fs-entry-content entry) 'directory)))
+                 (size (if (and entry (not is-dir))
+                           (length (mock-fs-entry-content entry))
+                         0))
+                 (perms (if entry
+                            (mock-fs--format-modes
+                             (or (mock-fs-entry-permissions entry)
+                                 (if is-dir #o755 #o644))
+                             is-dir)
+                          "-rw-r--r--")))
+            (insert (format "%s  1 user user %7d Jan  1 00:00 %s\n"
+                            perms size f)))
+        (insert f "\n")))))
+
+(put 'insert-directory 'mock-fs-handler #'mock-fs--insert-directory)
+
 (defun mock-fs--make-directory (dir &optional parents)
   "Create directory DIR in mock filesystem.
 If PARENTS is non-nil, create parent directories as needed."

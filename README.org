@@ -119,6 +119,7 @@ See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with t
 | =write-region=         | Yes    |
 | =delete-file=          | Yes    |
 | =directory-files=      | Yes    |
+| =insert-directory=     | Yes    |
 | =make-directory=       | Yes    |
 | =delete-directory=     | Yes    |
 | =copy-file=            | Yes    |

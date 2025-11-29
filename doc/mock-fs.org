@@ -232,6 +232,7 @@ Mock-FS intercepts these standard Emacs file operations:
 | =write-region=      | Write buffer region to file     |
 | =delete-file=       | Remove a file                   |
 | =directory-files=   | List directory contents         |
+| =insert-directory=  | Insert directory listing        |
 | =make-directory=    | Create directory                |
 | =delete-directory=  | Remove directory                |
 | =copy-file=         | Copy file to new location       |
