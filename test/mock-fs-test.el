@@ -429,6 +429,25 @@
   (with-mock-fs '(("/foo/" . nil))
     (assert-equal "/mock:/foo" (directory-file-name "/mock:/foo/"))))
 
+;;; process handling tests
+
+(deftest test-process-file-works-with-mock-default-directory ()
+  "process-file works when default-directory is a mock path."
+  (with-mock-fs '(("/project/" . nil))
+    (let ((default-directory "/mock:/project/"))
+      ;; Should not error - uses real directory internally
+      (assert-equal 0 (process-file "true")))))
+
+(deftest test-start-file-process-works-with-mock-default-directory ()
+  "start-file-process works when default-directory is a mock path."
+  (with-mock-fs '(("/project/" . nil))
+    (let ((default-directory "/mock:/project/"))
+      ;; Should not error - uses real directory internally
+      (let ((proc (start-file-process "test" nil "true")))
+        (assert-true (processp proc))
+        (while (process-live-p proc)
+          (sleep-for 0.01))))))
+
 ;;; make-temp-file integration tests
 
 (deftest test-make-temp-file-works-with-mock-temp-dir ()

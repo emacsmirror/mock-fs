@@ -124,8 +124,12 @@ See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with t
 | =copy-file=            | Yes    |
 | =rename-file=          | Yes    |
 | =make-temp-file=       | Yes*   |
+| =process-file=         | Yes**  |
+| =start-file-process=   | Yes**  |
 
 /* Via =temporary-file-directory= binding/
+
+/** Redirects to real directory when =default-directory= is mock/
 
 * License
 

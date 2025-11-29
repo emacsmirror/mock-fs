@@ -239,6 +239,8 @@ Mock-FS intercepts these standard Emacs file operations:
 
 Higher-level operations that use these (like =make-temp-file=, =with-temp-file=, JSON/YAML readers) work automatically.
 
+Process-related operations (=process-file=, =start-file-process=) are redirected to use a real directory when =default-directory= is a mock path, so shell commands work correctly.
+
 * Common Patterns
 
 ** Pattern: Test Fixture Files

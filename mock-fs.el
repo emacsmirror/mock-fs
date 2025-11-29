@@ -421,6 +421,32 @@ For `/mock:/' (root), returns `/mock:/' unchanged."
 
 (put 'directory-file-name 'mock-fs-handler #'mock-fs--directory-file-name)
 
+;;; Process handling
+;; When default-directory is a mock path, shell commands would fail.
+;; These handlers redirect to a real directory.
+
+(defun mock-fs--process-file (program &optional infile buffer display &rest args)
+  "Run PROGRAM with a real default-directory instead of mock path.
+Arguments are as in `process-file'."
+  (let ((default-directory (or (getenv "HOME") "/tmp"))
+        (inhibit-file-name-handlers
+         (cons 'mock-fs-file-handler inhibit-file-name-handlers))
+        (inhibit-file-name-operation 'process-file))
+    (apply #'process-file program infile buffer display args)))
+
+(put 'process-file 'mock-fs-handler #'mock-fs--process-file)
+
+(defun mock-fs--start-file-process (name buffer program &rest args)
+  "Start PROGRAM with a real default-directory instead of mock path.
+Arguments are as in `start-file-process'."
+  (let ((default-directory (or (getenv "HOME") "/tmp"))
+        (inhibit-file-name-handlers
+         (cons 'mock-fs-file-handler inhibit-file-name-handlers))
+        (inhibit-file-name-operation 'start-file-process))
+    (apply #'start-file-process name buffer program args)))
+
+(put 'start-file-process 'mock-fs-handler #'mock-fs--start-file-process)
+
 ;;; Public API
 
 (defun mock-fs-create ()
