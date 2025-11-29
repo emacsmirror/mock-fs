@@ -302,6 +302,23 @@
   (with-mock-fs '(("/mydir/" . nil))
     (assert-true (file-readable-p "/mock:/mydir/"))))
 
+;;; file-writable-p tests
+
+(deftest test-file-writable-p-returns-true-for-existing-file ()
+  "file-writable-p returns t for files that exist."
+  (with-mock-fs '(("/writable.txt" . "content"))
+    (assert-true (file-writable-p "/mock:/writable.txt"))))
+
+(deftest test-file-writable-p-returns-true-when-parent-exists ()
+  "file-writable-p returns t for non-existent file if parent dir exists."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-true (file-writable-p "/mock:/mydir/newfile.txt"))))
+
+(deftest test-file-writable-p-returns-nil-when-parent-missing ()
+  "file-writable-p returns nil if parent directory doesn't exist."
+  (with-mock-fs '()
+    (assert-nil (file-writable-p "/mock:/nonexistent/file.txt"))))
+
 ;;; file-attributes tests
 
 (deftest test-file-attributes-returns-nil-for-missing ()

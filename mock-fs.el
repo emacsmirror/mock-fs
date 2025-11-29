@@ -306,6 +306,18 @@ A file is readable if it exists."
 
 (put 'file-readable-p 'mock-fs-handler #'mock-fs--file-readable-p)
 
+(defun mock-fs--file-writable-p (filename)
+  "Return t if FILENAME is writable in the mock filesystem.
+A file is writable if it exists, or if its parent directory exists
+\(so we can create it)."
+  (or (mock-fs--get-entry filename)
+      ;; File doesn't exist - check if parent directory exists
+      (let ((parent (file-name-directory (mock-fs--normalize-path filename))))
+        (and parent
+             (mock-fs--get-entry (concat mock-fs--prefix parent))))))
+
+(put 'file-writable-p 'mock-fs-handler #'mock-fs--file-writable-p)
+
 (defun mock-fs--format-modes (perms is-dir)
   "Format PERMS integer as a mode string like \"-rwxr-xr-x\".
 IS-DIR controls the first character."

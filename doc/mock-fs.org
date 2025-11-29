@@ -220,6 +220,7 @@ Mock-FS intercepts these standard Emacs file operations:
 | =file-directory-p=  | Check if path is a directory    |
 | =file-regular-p=    | Check if path is a regular file |
 | =file-readable-p=   | Check if file is readable       |
+| =file-writable-p=   | Check if file/location writable |
 | =file-attributes=   | Get file metadata (size, times) |
 | =file-truename=     | Resolve path (normalize)        |
 | =expand-file-name=  | Expand relative paths           |
