@@ -337,6 +337,29 @@ A file is writable if it exists, or if its parent directory exists
 
 (put 'file-writable-p 'mock-fs-handler #'mock-fs--file-writable-p)
 
+(defun mock-fs--file-modes (filename &optional flag)
+  "Return the mode bits of FILENAME in mock filesystem.
+FLAG is ignored (used for symlink handling in real impl).
+Returns nil if file does not exist."
+  (let ((entry (mock-fs--get-entry filename)))
+    (when entry
+      (or (mock-fs-entry-permissions entry)
+          (if (eq (mock-fs-entry-content entry) 'directory)
+              #o755
+            #o644)))))
+
+(put 'file-modes 'mock-fs-handler #'mock-fs--file-modes)
+
+(defun mock-fs--set-file-modes (filename mode &optional flag)
+  "Set the mode bits of FILENAME to MODE in mock filesystem.
+FLAG is ignored (used for symlink handling in real impl)."
+  (let ((entry (mock-fs--get-entry filename)))
+    (if entry
+        (setf (mock-fs-entry-permissions entry) mode)
+      (signal 'file-missing (list "Setting mode" "No such file or directory" filename)))))
+
+(put 'set-file-modes 'mock-fs-handler #'mock-fs--set-file-modes)
+
 (defun mock-fs--format-modes (perms is-dir)
   "Format PERMS integer as a mode string like \"-rwxr-xr-x\".
 IS-DIR controls the first character."

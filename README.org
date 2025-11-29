@@ -110,6 +110,8 @@ See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with t
 | =file-readable-p=      | Yes    |
 | =file-writable-p=      | Yes    |
 | =file-attributes=      | Yes    |
+| =file-modes=           | Yes    |
+| =set-file-modes=       | Yes    |
 | =file-truename=        | Yes    |
 | =expand-file-name=     | Yes    |
 | =directory-file-name=  | Yes    |

@@ -358,6 +358,29 @@
   (with-mock-fs '()
     (assert-nil (file-writable-p "/mock:/nonexistent/file.txt"))))
 
+;;; file-modes tests
+
+(deftest test-file-modes-returns-default-for-file ()
+  "file-modes returns default #o644 for files."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-equal #o644 (file-modes "/mock:/file.txt"))))
+
+(deftest test-file-modes-returns-default-for-directory ()
+  "file-modes returns default #o755 for directories."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-equal #o755 (file-modes "/mock:/mydir/"))))
+
+(deftest test-file-modes-returns-nil-for-missing ()
+  "file-modes returns nil for nonexistent files."
+  (with-mock-fs '()
+    (assert-nil (file-modes "/mock:/nonexistent.txt"))))
+
+(deftest test-set-file-modes-changes-permissions ()
+  "set-file-modes changes file permissions."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (set-file-modes "/mock:/file.txt" #o755)
+    (assert-equal #o755 (file-modes "/mock:/file.txt"))))
+
 ;;; file-attributes tests
 
 (deftest test-file-attributes-returns-nil-for-missing ()
