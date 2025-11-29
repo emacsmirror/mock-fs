@@ -220,6 +220,20 @@
             (assert-equal "def hello():\n    print('hi')" (buffer-string)))
         (kill-buffer buf)))))
 
+(deftest test-find-file-noselect-on-nonexistent-file ()
+  "find-file-noselect works for non-existent files (creating new file)."
+  (with-mock-fs '(("/projects/" . nil))
+    (let ((buf (find-file-noselect "/mock:/projects/new-file.org")))
+      (unwind-protect
+          (with-current-buffer buf
+            ;; buffer-file-name should be set
+            (assert-equal "/mock:/projects/new-file.org" buffer-file-name)
+            ;; Major mode should be activated based on extension
+            (assert-equal 'org-mode major-mode)
+            ;; Buffer should be empty (file doesn't exist)
+            (assert-equal "" (buffer-string)))
+        (kill-buffer buf)))))
+
 ;;; file-truename tests
 
 (deftest test-file-truename-returns-normalized-path ()

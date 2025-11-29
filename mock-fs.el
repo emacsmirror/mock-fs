@@ -109,6 +109,12 @@
 VISIT, BEG, END, REPLACE are as in `insert-file-contents'."
   (let ((entry (mock-fs--get-entry filename)))
     (unless entry
+      ;; Match real Emacs behavior: set buffer-file-name before signaling error
+      ;; when VISIT is true. This allows find-file-noselect to work correctly
+      ;; with non-existent files (creating new files).
+      (when visit
+        (set-visited-file-name filename)
+        (set-buffer-modified-p nil))
       (signal 'file-missing (list "Opening input file" "No such file or directory" filename)))
     (let* ((content (mock-fs-entry-content entry))
            (len (length content)))
