@@ -134,11 +134,16 @@ VISIT, BEG, END, REPLACE are as in `insert-file-contents'."
 (defun mock-fs--write-region (start end filename &optional append visit lockname mustbenew)
   "Write region from START to END to FILENAME in mock filesystem.
 APPEND, VISIT, LOCKNAME, MUSTBENEW are as in `write-region'.
-START can also be a string, in which case it is written directly."
+START can also be a string, in which case it is written directly.
+If START and END are nil, write the entire buffer."
   (let ((content (cond
                   ((stringp start) start)
-                  ((and (null start) (null end)) "")
-                  (t (buffer-substring-no-properties start end)))))
+                  ((and (null start) (null end))
+                   ;; nil nil means write entire buffer (e.g., save-buffer)
+                   (buffer-substring-no-properties (point-min) (point-max)))
+                  (t (buffer-substring-no-properties
+                      (or start (point-min))
+                      (or end (point-max)))))))
     (when append
       (let ((entry (mock-fs--get-entry filename)))
         (when entry

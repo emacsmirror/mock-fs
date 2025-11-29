@@ -107,6 +107,16 @@
       (insert-file-contents "/mock:/existing.txt")
       (assert-equal "new" (buffer-string)))))
 
+(deftest test-write-region-with-nil-nil-writes-whole-buffer ()
+  "write-region with nil nil args writes entire buffer (save-buffer behavior)."
+  (with-mock-fs '()
+    (with-temp-buffer
+      (insert "entire buffer content")
+      (write-region nil nil "/mock:/whole.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/whole.txt")
+      (assert-equal "entire buffer content" (buffer-string)))))
+
 ;;; delete-file tests
 
 (deftest test-delete-file-removes-file ()
