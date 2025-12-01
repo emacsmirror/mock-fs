@@ -547,6 +547,10 @@ path, redirects to a real directory."
                                :permissions #o755)
            fs))
 
+(defun mock-fs-path (path)
+  "Return PATH prefixed for the mock filesystem."
+  (concat "/mock:" path))
+
 (defmacro with-mock-fs (init &rest body)
   "Execute BODY with a mock filesystem initialized from INIT.
 INIT can be either:

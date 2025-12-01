@@ -9,6 +9,12 @@
 (require 'e-unit)
 (require 'mock-fs)
 
+;;; mock-fs-path tests
+
+(deftest test-mock-fs-path-adds-prefix ()
+  "mock-fs-path adds /mock: prefix to path."
+  (assert-equal "/mock:/foo/bar" (mock-fs-path "/foo/bar")))
+
 ;;; file-exists-p tests
 
 (deftest test-file-exists-p-returns-true-for-existing-file ()
