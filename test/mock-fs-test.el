@@ -386,6 +386,11 @@
   (with-mock-fs '()
     (assert-nil (file-writable-p "/mock:/nonexistent/file.txt"))))
 
+(deftest test-file-writable-p-returns-t-not-entry ()
+  "file-writable-p returns exactly t, not the filesystem entry."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-equal t (file-writable-p "/mock:/file.txt"))))
+
 ;;; file-modes tests
 
 (deftest test-file-modes-returns-default-for-file ()

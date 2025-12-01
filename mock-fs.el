@@ -380,11 +380,12 @@ A file is readable if it exists."
   "Return t if FILENAME is writable in the mock filesystem.
 A file is writable if it exists, or if its parent directory exists
 \(so we can create it)."
-  (or (mock-fs--get-entry filename)
-      ;; File doesn't exist - check if parent directory exists
-      (let ((parent (file-name-directory (mock-fs--normalize-path filename))))
-        (and parent
-             (mock-fs--get-entry (concat mock-fs--prefix parent))))))
+  (and (or (mock-fs--get-entry filename)
+           ;; File doesn't exist - check if parent directory exists
+           (let ((parent (file-name-directory (mock-fs--normalize-path filename))))
+             (and parent
+                  (mock-fs--get-entry (concat mock-fs--prefix parent)))))
+       t))
 
 (put 'file-writable-p 'mock-fs-handler #'mock-fs--file-writable-p)
 
