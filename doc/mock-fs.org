@@ -357,6 +357,24 @@ Add a file to FS at PATH with string CONTENT.
 
 Add a directory to FS at PATH.
 
+** =mock-fs-path=
+
+#+begin_src emacs-lisp
+(mock-fs-path PATH) => string
+#+end_src
+
+Return PATH prefixed for the mock filesystem. A convenience helper to avoid repeating the =/mock:= prefix in tests:
+
+#+begin_src emacs-lisp
+(mock-fs-path "/foo/bar")  ; => "/mock:/foo/bar"
+
+;; Instead of:
+(file-exists-p "/mock:/home/user/file.txt")
+
+;; You can write:
+(file-exists-p (mock-fs-path "/home/user/file.txt"))
+#+end_src
+
 ** Error Signals
 
 Mock-FS signals standard Emacs file errors:

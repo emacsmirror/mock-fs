@@ -66,6 +66,7 @@ Reference
 * mock-fs-create::
 * mock-fs-add-file::
 * mock-fs-add-directory::
+* mock-fs-path::
 * Error Signals::
 * Limitations::
 
@@ -467,6 +468,7 @@ Reference
 * mock-fs-create::
 * mock-fs-add-file::
 * mock-fs-add-directory::
+* mock-fs-path::
 * Error Signals::
 * Limitations::
 
@@ -509,7 +511,7 @@ File: mock-fs.info,  Node: mock-fs-add-file,  Next: mock-fs-add-directory,  Prev
    Add a file to FS at PATH with string CONTENT.
 
 
-File: mock-fs.info,  Node: mock-fs-add-directory,  Next: Error Signals,  Prev: mock-fs-add-file,  Up: Reference
+File: mock-fs.info,  Node: mock-fs-add-directory,  Next: mock-fs-path,  Prev: mock-fs-add-file,  Up: Reference
 
 ‘mock-fs-add-directory’
 =======================
@@ -519,7 +521,26 @@ File: mock-fs.info,  Node: mock-fs-add-directory,  Next: Error Signals,  Prev: m
    Add a directory to FS at PATH.
 
 
-File: mock-fs.info,  Node: Error Signals,  Next: Limitations,  Prev: mock-fs-add-directory,  Up: Reference
+File: mock-fs.info,  Node: mock-fs-path,  Next: Error Signals,  Prev: mock-fs-add-directory,  Up: Reference
+
+‘mock-fs-path’
+==============
+
+     (mock-fs-path PATH) => string
+
+   Return PATH prefixed for the mock filesystem.  A convenience helper
+to avoid repeating the ‘/mock:’ prefix in tests:
+
+     (mock-fs-path "/foo/bar")  ; => "/mock:/foo/bar"
+
+     ;; Instead of:
+     (file-exists-p "/mock:/home/user/file.txt")
+
+     ;; You can write:
+     (file-exists-p (mock-fs-path "/home/user/file.txt"))
+
+
+File: mock-fs.info,  Node: Error Signals,  Next: Limitations,  Prev: mock-fs-path,  Up: Reference
 
 Error Signals
 =============
@@ -544,32 +565,33 @@ Limitations
 
 Tag Table:
 Node: Top706
-Node: What is Mock-FS?1751
-Node: Your First Mock Filesystem (2 minutes)2289
-Node: Understanding the /mock Prefix3234
-Node: Tutorial Testing File Operations4055
-Node: Scenario Testing a Config Reader4405
-Node: Scenario Testing File Writers5344
-Node: Scenario Testing Directory Operations6319
-Node: Tutorial Testing with Temporary Files7326
-Node: How Temp Files Work7747
-Node: Creating Temp Directories8940
-Node: Two Ways to Set Up the Filesystem9404
-Node: Declarative (Simple Cases)9701
-Node: Builder (Complex Cases)10367
-Node: What Operations Are Supported?10983
-Node: Common Patterns12956
-Node: Pattern Test Fixture Files13233
-Node: Pattern Verify Side Effects13754
-Node: Pattern Test Error Handling14322
-Node: Pattern Isolate Tests14810
-Node: Reference15286
-Node: with-mock-fs15508
-Node: mock-fs-create15897
-Node: mock-fs-add-file16159
-Node: mock-fs-add-directory16409
-Node: Error Signals16650
-Node: Limitations16966
+Node: What is Mock-FS?1768
+Node: Your First Mock Filesystem (2 minutes)2306
+Node: Understanding the /mock Prefix3251
+Node: Tutorial Testing File Operations4072
+Node: Scenario Testing a Config Reader4422
+Node: Scenario Testing File Writers5361
+Node: Scenario Testing Directory Operations6336
+Node: Tutorial Testing with Temporary Files7343
+Node: How Temp Files Work7764
+Node: Creating Temp Directories8957
+Node: Two Ways to Set Up the Filesystem9421
+Node: Declarative (Simple Cases)9718
+Node: Builder (Complex Cases)10384
+Node: What Operations Are Supported?11000
+Node: Common Patterns12973
+Node: Pattern Test Fixture Files13250
+Node: Pattern Verify Side Effects13771
+Node: Pattern Test Error Handling14339
+Node: Pattern Isolate Tests14827
+Node: Reference15303
+Node: with-mock-fs15542
+Node: mock-fs-create15931
+Node: mock-fs-add-file16193
+Node: mock-fs-add-directory16443
+Node: mock-fs-path16683
+Node: Error Signals17197
+Node: Limitations17504
 
 End Tag Table
 

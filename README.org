@@ -38,6 +38,13 @@ Mock-FS intercepts any path starting with =/mock:=.
 
 This makes the boundary explicit. You always know what's real and what's virtual.
 
+Use =mock-fs-path= to avoid repeating the prefix:
+
+#+begin_src emacs-lisp
+(file-exists-p (mock-fs-path "/home/user/file.txt"))
+;; equivalent to: (file-exists-p "/mock:/home/user/file.txt")
+#+end_src
+
 * What Can You Do?
 
 Everything you'd normally do with files:
