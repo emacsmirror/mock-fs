@@ -389,3 +389,27 @@ Mock-FS signals standard Emacs file errors:
 - No symbolic link support (yet)
 - No file permission enforcement (yet)
 - =file-attributes= not implemented (yet)
+
+** Native Compilation and Trampolines
+
+If you use Emacs with native compilation (Emacs 28+) and mock =/tmp/= or your eln-cache directory, you may encounter issues with shell commands or other operations that rely on advised primitives.
+
+*The problem:* Mock-FS uses advice to intercept functions like =call-process=. Native compilation generates "trampoline" =.eln= files to make advice work with compiled code. These trampolines are written to =/tmp/= or the eln-cache. If Mock-FS intercepts those paths, trampoline generation can fail.
+
+*The solution:* Redirect trampolines to a non-mocked directory in your test setup:
+
+#+begin_src emacs-lisp
+;; In your test setup, BEFORE using with-mock-fs:
+(when (boundp 'native-comp-enable-subr-trampolines)
+  (setq native-comp-enable-subr-trampolines
+        "/path/to/real/trampoline-cache/"))
+#+end_src
+
+Alternatively, if you don't need shell commands in your tests, you can disable trampolines entirely:
+
+#+begin_src emacs-lisp
+(when (boundp 'native-comp-enable-subr-trampolines)
+  (setq native-comp-enable-subr-trampolines nil))
+#+end_src
+
+Note: Disabling trampolines means advice on primitives won't work from natively-compiled code. Functions like =shell-command-to-string= may fail when =default-directory= is a mock path.

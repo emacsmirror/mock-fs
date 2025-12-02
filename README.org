@@ -141,6 +141,19 @@ See [[file:doc/mock-fs.org][doc/mock-fs.org]] for the complete user guide with t
 
 Shell commands (=call-process=, =shell-command-to-string=, etc.) also work correctly when =default-directory= is a mock path.
 
+* Native Compilation Note
+
+If you use native compilation (Emacs 28+) and mock =/tmp/= or your eln-cache directory, you may need to redirect trampoline generation:
+
+#+begin_src emacs-lisp
+;; In your test setup, BEFORE using with-mock-fs:
+(when (boundp 'native-comp-enable-subr-trampolines)
+  (setq native-comp-enable-subr-trampolines
+        "/path/to/real/trampoline-cache/"))
+#+end_src
+
+See [[file:doc/mock-fs.org::*Native Compilation and Trampolines][Native Compilation and Trampolines]] in the full documentation for details.
+
 * License
 
 GPL-3.0

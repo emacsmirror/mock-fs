@@ -69,6 +69,7 @@ Reference
 * mock-fs-path::
 * Error Signals::
 * Limitations::
+* Native Compilation and Trampolines::
 
 
 File: mock-fs.info,  Node: What is Mock-FS?,  Next: Your First Mock Filesystem (2 minutes),  Prev: Top,  Up: Top
@@ -471,6 +472,7 @@ Reference
 * mock-fs-path::
 * Error Signals::
 * Limitations::
+* Native Compilation and Trampolines::
 
 
 File: mock-fs.info,  Node: with-mock-fs,  Next: mock-fs-create,  Up: Reference
@@ -552,7 +554,7 @@ Signal           When
 ‘file-missing’   Reading/deleting nonexistent file
 
 
-File: mock-fs.info,  Node: Limitations,  Prev: Error Signals,  Up: Reference
+File: mock-fs.info,  Node: Limitations,  Next: Native Compilation and Trampolines,  Prev: Error Signals,  Up: Reference
 
 Limitations
 ===========
@@ -563,35 +565,70 @@ Limitations
    • ‘file-attributes’ not implemented (yet)
 
 
+File: mock-fs.info,  Node: Native Compilation and Trampolines,  Prev: Limitations,  Up: Reference
+
+Native Compilation and Trampolines
+==================================
+
+If you use Emacs with native compilation (Emacs 28+) and mock ‘/tmp/’ or
+your eln-cache directory, you may encounter issues with shell commands
+or other operations that rely on advised primitives.
+
+   *The problem:* Mock-FS uses advice to intercept functions like
+‘call-process’.  Native compilation generates "trampoline" ‘.eln’ files
+to make advice work with compiled code.  These trampolines are written
+to ‘/tmp/’ or the eln-cache.  If Mock-FS intercepts those paths,
+trampoline generation can fail.
+
+   *The solution:* Redirect trampolines to a non-mocked directory in
+your test setup:
+
+     ;; In your test setup, BEFORE using with-mock-fs:
+     (when (boundp 'native-comp-enable-subr-trampolines)
+       (setq native-comp-enable-subr-trampolines
+             "/path/to/real/trampoline-cache/"))
+
+   Alternatively, if you don't need shell commands in your tests, you
+can disable trampolines entirely:
+
+     (when (boundp 'native-comp-enable-subr-trampolines)
+       (setq native-comp-enable-subr-trampolines nil))
+
+   Note: Disabling trampolines means advice on primitives won't work
+from natively-compiled code.  Functions like ‘shell-command-to-string’
+may fail when ‘default-directory’ is a mock path.
+
+
 Tag Table:
 Node: Top706
-Node: What is Mock-FS?1768
-Node: Your First Mock Filesystem (2 minutes)2306
-Node: Understanding the /mock Prefix3251
-Node: Tutorial Testing File Operations4072
-Node: Scenario Testing a Config Reader4422
-Node: Scenario Testing File Writers5361
-Node: Scenario Testing Directory Operations6336
-Node: Tutorial Testing with Temporary Files7343
-Node: How Temp Files Work7764
-Node: Creating Temp Directories8957
-Node: Two Ways to Set Up the Filesystem9421
-Node: Declarative (Simple Cases)9718
-Node: Builder (Complex Cases)10384
-Node: What Operations Are Supported?11000
-Node: Common Patterns12973
-Node: Pattern Test Fixture Files13250
-Node: Pattern Verify Side Effects13771
-Node: Pattern Test Error Handling14339
-Node: Pattern Isolate Tests14827
-Node: Reference15303
-Node: with-mock-fs15542
-Node: mock-fs-create15931
-Node: mock-fs-add-file16193
-Node: mock-fs-add-directory16443
-Node: mock-fs-path16683
-Node: Error Signals17197
-Node: Limitations17504
+Node: What is Mock-FS?1807
+Node: Your First Mock Filesystem (2 minutes)2345
+Node: Understanding the /mock Prefix3290
+Node: Tutorial Testing File Operations4111
+Node: Scenario Testing a Config Reader4461
+Node: Scenario Testing File Writers5400
+Node: Scenario Testing Directory Operations6375
+Node: Tutorial Testing with Temporary Files7382
+Node: How Temp Files Work7803
+Node: Creating Temp Directories8996
+Node: Two Ways to Set Up the Filesystem9460
+Node: Declarative (Simple Cases)9757
+Node: Builder (Complex Cases)10423
+Node: What Operations Are Supported?11039
+Node: Common Patterns13012
+Node: Pattern Test Fixture Files13289
+Node: Pattern Verify Side Effects13810
+Node: Pattern Test Error Handling14378
+Node: Pattern Isolate Tests14866
+Node: Reference15342
+Node: with-mock-fs15620
+Node: mock-fs-create16009
+Node: mock-fs-add-file16271
+Node: mock-fs-add-directory16521
+Node: mock-fs-path16761
+Node: Error Signals17275
+Node: Limitations17582
+Node: Native Compilation and Trampolines17924
 
 End Tag Table
 
