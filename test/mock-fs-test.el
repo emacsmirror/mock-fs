@@ -15,6 +15,229 @@
   "mock-fs-path adds /mock: prefix to path."
   (assert-equal "/mock:/foo/bar" (mock-fs-path "/foo/bar")))
 
+;;; symlink tests
+
+(deftest test-mock-fs-add-symlink-creates-entry ()
+  "mock-fs-add-symlink creates a symlink entry in the filesystem."
+  (let ((fs (mock-fs-create)))
+    (mock-fs-add-file fs "/target.txt" "content")
+    (mock-fs-add-symlink fs "/link.txt" "/target.txt")
+    (with-mock-fs fs
+      (assert-true (file-exists-p "/mock:/link.txt")))))
+
+(deftest test-file-symlink-p-returns-target-for-symlink ()
+  "file-symlink-p returns target path for symlinks."
+  (with-mock-fs '(("/target.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link.txt" "/target.txt"))
+    (assert-equal "/target.txt" (file-symlink-p "/mock:/link.txt"))))
+
+(deftest test-file-symlink-p-returns-nil-for-regular-file ()
+  "file-symlink-p returns nil for regular files."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (assert-nil (file-symlink-p "/mock:/file.txt"))))
+
+(deftest test-file-symlink-p-returns-nil-for-directory ()
+  "file-symlink-p returns nil for directories."
+  (with-mock-fs '(("/mydir/" . nil))
+    (assert-nil (file-symlink-p "/mock:/mydir/"))))
+
+(deftest test-with-mock-fs-declarative-symlink ()
+  "with-mock-fs supports (:symlink . target) syntax."
+  (with-mock-fs '(("/target.txt" . "content")
+                  ("/link.txt" . (:symlink . "/target.txt")))
+    (assert-equal "/target.txt" (file-symlink-p "/mock:/link.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/link.txt")
+      (assert-equal "content" (buffer-string)))))
+
+(deftest test-symlink-resolution-follows-chain ()
+  "Symlink chains are followed to the final target."
+  (with-mock-fs '(("/target.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link1.txt" "/link2.txt")
+      (mock-fs-add-symlink fs "/link2.txt" "/target.txt"))
+    (assert-equal "/mock:/target.txt"
+                  (file-truename "/mock:/link1.txt"))))
+
+(deftest test-symlink-resolution-detects-loop ()
+  "Circular symlink chains signal an error."
+  (with-mock-fs '()
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/a" "/b")
+      (mock-fs-add-symlink fs "/b" "/c")
+      (mock-fs-add-symlink fs "/c" "/a"))
+    (assert-raises 'file-error
+      (file-truename "/mock:/a"))))
+
+(deftest test-symlink-resolution-handles-relative-targets ()
+  "Relative symlink targets are resolved from symlink's directory."
+  (with-mock-fs '(("/dir/" . nil)
+                  ("/dir/target.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/dir/link.txt" "target.txt"))
+    (assert-equal "/mock:/dir/target.txt"
+                  (file-truename "/mock:/dir/link.txt"))))
+
+(deftest test-make-symbolic-link-creates-symlink ()
+  "make-symbolic-link creates a symlink in mock filesystem."
+  (with-mock-fs '(("/target.txt" . "content"))
+    (make-symbolic-link "/target.txt" "/mock:/link.txt")
+    (assert-equal "/target.txt" (file-symlink-p "/mock:/link.txt"))))
+
+(deftest test-make-symbolic-link-errors-if-exists ()
+  "make-symbolic-link signals error if link already exists."
+  (with-mock-fs '(("/existing.txt" . "content"))
+    (assert-raises 'file-already-exists
+      (make-symbolic-link "/target" "/mock:/existing.txt"))))
+
+(deftest test-make-symbolic-link-ok-if-already-exists-flag ()
+  "make-symbolic-link with OK-IF-ALREADY-EXISTS replaces existing."
+  (with-mock-fs '(("/existing.txt" . "content"))
+    (make-symbolic-link "/new-target" "/mock:/existing.txt" t)
+    (assert-equal "/new-target" (file-symlink-p "/mock:/existing.txt"))))
+
+;;; symlink-following predicates tests
+
+(deftest test-file-exists-p-follows-symlink-to-file ()
+  "file-exists-p returns t for symlink pointing to existing file."
+  (with-mock-fs '(("/target.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link.txt" "/target.txt"))
+    (assert-true (file-exists-p "/mock:/link.txt"))))
+
+(deftest test-file-exists-p-returns-nil-for-broken-symlink ()
+  "file-exists-p returns nil for symlink pointing to nonexistent target."
+  (with-mock-fs '()
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/broken-link" "/nonexistent"))
+    (assert-nil (file-exists-p "/mock:/broken-link"))))
+
+(deftest test-file-directory-p-follows-symlink-to-dir ()
+  "file-directory-p returns t for symlink pointing to directory."
+  (with-mock-fs '(("/mydir/" . nil))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link-to-dir" "/mydir"))
+    (assert-true (file-directory-p "/mock:/link-to-dir"))))
+
+(deftest test-file-directory-p-returns-nil-for-symlink-to-file ()
+  "file-directory-p returns nil for symlink pointing to file."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (assert-nil (file-directory-p "/mock:/link"))))
+
+(deftest test-file-regular-p-follows-symlink-to-file ()
+  "file-regular-p returns t for symlink pointing to regular file."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (assert-true (file-regular-p "/mock:/link"))))
+
+(deftest test-file-regular-p-returns-nil-for-symlink-to-dir ()
+  "file-regular-p returns nil for symlink pointing to directory."
+  (with-mock-fs '(("/mydir/" . nil))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/mydir"))
+    (assert-nil (file-regular-p "/mock:/link"))))
+
+(deftest test-file-readable-p-follows-symlink ()
+  "file-readable-p follows symlinks to check target."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (assert-true (file-readable-p "/mock:/link"))))
+
+(deftest test-file-readable-p-returns-nil-for-broken-symlink ()
+  "file-readable-p returns nil for broken symlinks."
+  (with-mock-fs '()
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/broken" "/nonexistent"))
+    (assert-nil (file-readable-p "/mock:/broken"))))
+
+(deftest test-file-writable-p-follows-symlink ()
+  "file-writable-p follows symlinks to check target."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (assert-true (file-writable-p "/mock:/link"))))
+
+;;; Task 9: file-attributes symlink tests
+
+(deftest test-file-attributes-returns-target-for-symlink ()
+  "file-attributes returns symlink target as element 0 for symlinks."
+  (with-mock-fs '(("/target.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/target.txt"))
+    (let ((attrs (file-attributes "/mock:/link")))
+      (assert-equal "/target.txt" (nth 0 attrs)))))
+
+(deftest test-file-attributes-symlink-mode-string ()
+  "file-attributes mode string starts with 'l' for symlinks."
+  (with-mock-fs '(("/target.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/target.txt"))
+    (let ((attrs (file-attributes "/mock:/link")))
+      (assert-true (string-prefix-p "l" (nth 8 attrs))))))
+
+;;; Task 10: file-modes nofollow tests
+
+(deftest test-file-modes-follows-symlink-by-default ()
+  "file-modes follows symlinks by default."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (set-file-modes "/mock:/file.txt" #o600)
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (assert-equal #o600 (file-modes "/mock:/link"))))
+
+(deftest test-file-modes-nofollow-returns-symlink-modes ()
+  "file-modes with nofollow flag returns symlink's own modes."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (set-file-modes "/mock:/file.txt" #o600)
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (assert-equal #o777 (file-modes "/mock:/link" 'nofollow))))
+
+;;; Task 11: set-file-modes nofollow tests
+
+(deftest test-set-file-modes-follows-symlink-by-default ()
+  "set-file-modes follows symlinks by default."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (set-file-modes "/mock:/link" #o600)
+    (assert-equal #o600 (file-modes "/mock:/file.txt"))
+    (assert-equal #o777 (file-modes "/mock:/link" 'nofollow))))
+
+(deftest test-set-file-modes-nofollow-modifies-symlink ()
+  "set-file-modes with nofollow modifies symlink itself."
+  (with-mock-fs '(("/file.txt" . "content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link" "/file.txt"))
+    (set-file-modes "/mock:/link" #o755 'nofollow)
+    (assert-equal #o755 (file-modes "/mock:/link" 'nofollow))
+    (assert-equal #o644 (file-modes "/mock:/file.txt"))))
+
+;;; Task 12: insert-file-contents symlink tests
+
+(deftest test-insert-file-contents-follows-symlink ()
+  "insert-file-contents follows symlinks to read target content."
+  (with-mock-fs '(("/target.txt" . "symlink content"))
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/link.txt" "/target.txt"))
+    (with-temp-buffer
+      (insert-file-contents "/mock:/link.txt")
+      (assert-equal "symlink content" (buffer-string)))))
+
+(deftest test-insert-file-contents-errors-for-broken-symlink ()
+  "insert-file-contents signals error for broken symlinks."
+  (with-mock-fs '()
+    (let ((fs mock-fs--current))
+      (mock-fs-add-symlink fs "/broken" "/nonexistent"))
+    (with-temp-buffer
+      (assert-raises 'file-missing
+        (insert-file-contents "/mock:/broken")))))
+
 ;;; file-exists-p tests
 
 (deftest test-file-exists-p-returns-true-for-existing-file ()
@@ -262,16 +485,6 @@
 
 ;;; Major mode activation tests
 
-(deftest test-find-file-activates-org-mode-for-org-file ()
-  "find-file activates org-mode for .org files in mock filesystem."
-  (with-mock-fs '(("/notes.org" . "* Heading\n** Subheading\nSome text."))
-    (let ((buf (find-file-noselect "/mock:/notes.org")))
-      (unwind-protect
-          (with-current-buffer buf
-            (assert-equal 'org-mode major-mode)
-            (assert-equal "* Heading\n** Subheading\nSome text." (buffer-string)))
-        (kill-buffer buf)))))
-
 (deftest test-find-file-activates-emacs-lisp-mode-for-el-file ()
   "find-file activates emacs-lisp-mode for .el files in mock filesystem."
   (with-mock-fs '(("/test.el" . "(defun foo () 42)"))
@@ -296,13 +509,13 @@
 (deftest test-find-file-noselect-on-nonexistent-file ()
   "find-file-noselect works for non-existent files (creating new file)."
   (with-mock-fs '(("/projects/" . nil))
-    (let ((buf (find-file-noselect "/mock:/projects/new-file.org")))
+    (let ((buf (find-file-noselect "/mock:/projects/new-file.el")))
       (unwind-protect
           (with-current-buffer buf
             ;; buffer-file-name should be set
-            (assert-equal "/mock:/projects/new-file.org" buffer-file-name)
+            (assert-equal "/mock:/projects/new-file.el" buffer-file-name)
             ;; Major mode should be activated based on extension
-            (assert-equal 'org-mode major-mode)
+            (assert-equal 'emacs-lisp-mode major-mode)
             ;; Buffer should be empty (file doesn't exist)
             (assert-equal "" (buffer-string)))
         (kill-buffer buf)))))

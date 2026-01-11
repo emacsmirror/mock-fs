@@ -3,7 +3,7 @@
 ;; Copyright (C) 2025
 
 ;; Author: Aldric Giacomoni
-;; Version: 0.9.1
+;; Version: 0.10.0
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: testing, files
 ;; URL: https://codeberg.org/Trevoke/mock-fs.el
@@ -51,7 +51,7 @@
 
 (cl-defstruct mock-fs-entry
   "Entry in a mock filesystem."
-  content      ; string (file contents) or 'directory symbol
+  content      ; string (file), 'directory, or (symlink . target-path)
   mtime        ; modification time (current-time format)
   permissions) ; integer (e.g., #o644)
 
@@ -81,6 +81,36 @@
   (when mock-fs--current
     (gethash (mock-fs--normalize-path path) mock-fs--current)))
 
+(defun mock-fs--symlink-target (entry)
+  "Return the symlink target if ENTRY is a symlink, nil otherwise."
+  (let ((content (mock-fs-entry-content entry)))
+    (and (consp content)
+         (eq (car content) 'symlink)
+         (cdr content))))
+
+(defconst mock-fs--symlink-limit 40
+  "Maximum number of symlinks to follow before signaling a loop error.")
+
+(defun mock-fs--resolve-symlinks (path &optional count)
+  "Resolve symlinks in PATH, returning the final target path.
+COUNT tracks recursion depth for loop detection.
+Returns the resolved path (without /mock: prefix).
+Signals `file-error' if a symlink loop is detected."
+  (let ((count (or count 0))
+        (normalized (mock-fs--normalize-path path)))
+    (when (>= count mock-fs--symlink-limit)
+      (signal 'file-error (list "Too many levels of symbolic links" path)))
+    (let ((entry (gethash normalized mock-fs--current)))
+      (if (and entry (mock-fs--symlink-target entry))
+          (let* ((target (mock-fs--symlink-target entry))
+                 (resolved-target
+                  (if (file-name-absolute-p target)
+                      target
+                    (expand-file-name target
+                                      (file-name-directory normalized)))))
+            (mock-fs--resolve-symlinks resolved-target (1+ count)))
+        normalized))))
+
 ;;; File handler
 
 (defun mock-fs-file-handler (operation &rest args)
@@ -101,15 +131,36 @@
 ;;; Operation handlers
 
 (defun mock-fs--file-exists-p (filename)
-  "Return t if FILENAME exists in the mock filesystem."
-  (and (mock-fs--get-entry filename) t))
+  "Return t if FILENAME exists in the mock filesystem.
+Follows symlinks - returns nil for broken symlinks."
+  (let ((entry (mock-fs--get-entry filename)))
+    (cond
+     ((null entry) nil)
+     ;; If it's a symlink, check if target exists
+     ((mock-fs--symlink-target entry)
+      (condition-case nil
+          (let ((resolved (mock-fs--resolve-symlinks filename)))
+            (and (gethash resolved mock-fs--current) t))
+        (file-error nil)))  ; Loop or broken = doesn't exist
+     (t t))))
 
 (put 'file-exists-p 'mock-fs-handler #'mock-fs--file-exists-p)
 
 (defun mock-fs--file-directory-p (filename)
-  "Return t if FILENAME is a directory in the mock filesystem."
+  "Return t if FILENAME is a directory in the mock filesystem.
+Follows symlinks."
   (let ((entry (mock-fs--get-entry filename)))
-    (and entry (eq (mock-fs-entry-content entry) 'directory))))
+    (cond
+     ((null entry) nil)
+     ;; If it's a symlink, check target type
+     ((mock-fs--symlink-target entry)
+      (condition-case nil
+          (let* ((resolved (mock-fs--resolve-symlinks filename))
+                 (target-entry (gethash resolved mock-fs--current)))
+            (and target-entry
+                 (eq (mock-fs-entry-content target-entry) 'directory)))
+        (file-error nil)))
+     (t (eq (mock-fs-entry-content entry) 'directory)))))
 
 (put 'file-directory-p 'mock-fs-handler #'mock-fs--file-directory-p)
 
@@ -122,26 +173,51 @@ A directory is accessible if it exists."
 (put 'file-accessible-directory-p 'mock-fs-handler #'mock-fs--file-accessible-directory-p)
 
 (defun mock-fs--file-regular-p (filename)
-  "Return t if FILENAME is a regular file in the mock filesystem."
+  "Return t if FILENAME is a regular file in the mock filesystem.
+Follows symlinks."
   (let ((entry (mock-fs--get-entry filename)))
-    (and entry (stringp (mock-fs-entry-content entry)))))
+    (cond
+     ((null entry) nil)
+     ;; If it's a symlink, check target type
+     ((mock-fs--symlink-target entry)
+      (condition-case nil
+          (let* ((resolved (mock-fs--resolve-symlinks filename))
+                 (target-entry (gethash resolved mock-fs--current)))
+            (and target-entry
+                 (stringp (mock-fs-entry-content target-entry))))
+        (file-error nil)))
+     (t (stringp (mock-fs-entry-content entry))))))
 
 (put 'file-regular-p 'mock-fs-handler #'mock-fs--file-regular-p)
+
+(defun mock-fs--file-symlink-p (filename)
+  "Return symlink target if FILENAME is a symlink, nil otherwise."
+  (let ((entry (mock-fs--get-entry filename)))
+    (when entry
+      (mock-fs--symlink-target entry))))
+
+(put 'file-symlink-p 'mock-fs-handler #'mock-fs--file-symlink-p)
 
 (defun mock-fs--insert-file-contents (filename &optional visit beg end replace)
   "Insert contents of FILENAME into current buffer.
 VISIT, BEG, END, REPLACE are as in `insert-file-contents'.
-Point is preserved at its original position (before inserted text)."
-  (let ((entry (mock-fs--get-entry filename)))
-    (unless entry
-      ;; Match real Emacs behavior: set buffer-file-name before signaling error
-      ;; when VISIT is true. This allows find-file-noselect to work correctly
-      ;; with non-existent files (creating new files).
+Point is preserved at its original position (before inserted text).
+Follows symlinks."
+  (let* ((entry (mock-fs--get-entry filename))
+         ;; Resolve symlinks if necessary
+         (effective-entry
+          (if (and entry (mock-fs--symlink-target entry))
+              (condition-case nil
+                  (let ((resolved (mock-fs--resolve-symlinks filename)))
+                    (gethash resolved mock-fs--current))
+                (file-error nil))
+            entry)))
+    (unless effective-entry
       (when visit
         (set-visited-file-name filename)
         (set-buffer-modified-p nil))
       (signal 'file-missing (list "Opening input file" "No such file or directory" filename)))
-    (let* ((content (mock-fs-entry-content entry))
+    (let* ((content (mock-fs-entry-content effective-entry))
            (len (length content))
            (pt (point)))
       (when (and beg end)
@@ -151,8 +227,6 @@ Point is preserved at its original position (before inserted text)."
         (erase-buffer)
         (setq pt (point-min)))
       (insert content)
-      ;; Preserve point position (insert moves point to end of inserted text,
-      ;; but insert-file-contents should leave point at start)
       (goto-char pt)
       (when visit
         (set-visited-file-name filename)
@@ -325,15 +399,30 @@ OK-IF-ALREADY-EXISTS is accepted for compatibility but ignored."
 
 (put 'rename-file 'mock-fs-handler #'mock-fs--rename-file)
 
+(defun mock-fs--make-symbolic-link (target linkname &optional ok-if-already-exists)
+  "Create a symbolic link LINKNAME pointing to TARGET.
+If OK-IF-ALREADY-EXISTS is nil, signal error if LINKNAME exists."
+  (let ((path (mock-fs--normalize-path linkname)))
+    (when (and (gethash path mock-fs--current)
+               (not ok-if-already-exists))
+      (signal 'file-already-exists (list "File exists" linkname)))
+    (puthash path
+             (make-mock-fs-entry :content (cons 'symlink target)
+                                 :mtime (current-time)
+                                 :permissions #o777)
+             mock-fs--current)
+    nil))
+
+(put 'make-symbolic-link 'mock-fs-handler #'mock-fs--make-symbolic-link)
+
 (defun mock-fs--file-truename (filename &optional _counter _prev-dirs)
   "Return the true name of FILENAME in mock filesystem.
-Since mock filesystem doesn't support symlinks, this just normalizes
-the path.  COUNTER and PREV-DIRS are ignored (used for symlink loop
-detection in real impl)."
+Resolves symlinks and normalizes the path.
+COUNTER and PREV-DIRS are ignored (compatibility with real impl)."
   (let* ((stripped (mock-fs--strip-prefix filename))
-         ;; Expand to handle . and .. components
-         (expanded (expand-file-name stripped)))
-    (concat mock-fs--prefix expanded)))
+         (expanded (expand-file-name stripped))
+         (resolved (mock-fs--resolve-symlinks expanded)))
+    (concat mock-fs--prefix resolved)))
 
 (put 'file-truename 'mock-fs-handler #'mock-fs--file-truename)
 
@@ -371,44 +460,91 @@ DIR is used as the default directory if NAME is relative."
 
 (defun mock-fs--file-readable-p (filename)
   "Return t if FILENAME is readable in the mock filesystem.
-A file is readable if it exists."
-  (and (mock-fs--get-entry filename) t))
+Follows symlinks - returns nil for broken symlinks."
+  (let ((entry (mock-fs--get-entry filename)))
+    (cond
+     ((null entry) nil)
+     ((mock-fs--symlink-target entry)
+      (condition-case nil
+          (let ((resolved (mock-fs--resolve-symlinks filename)))
+            (and (gethash resolved mock-fs--current) t))
+        (file-error nil)))
+     (t t))))
 
 (put 'file-readable-p 'mock-fs-handler #'mock-fs--file-readable-p)
 
 (defun mock-fs--file-writable-p (filename)
   "Return t if FILENAME is writable in the mock filesystem.
-A file is writable if it exists, or if its parent directory exists
-\(so we can create it)."
-  (and (or (mock-fs--get-entry filename)
-           ;; File doesn't exist - check if parent directory exists
-           (let ((parent (file-name-directory (mock-fs--normalize-path filename))))
-             (and parent
-                  (mock-fs--get-entry (concat mock-fs--prefix parent)))))
-       t))
+Follows symlinks. Returns nil for broken symlinks.
+A file is writable if it exists, or if its parent directory exists."
+  (let ((entry (mock-fs--get-entry filename)))
+    (cond
+     ;; Symlink: check if target exists and is writable
+     ((and entry (mock-fs--symlink-target entry))
+      (condition-case nil
+          (let ((resolved (mock-fs--resolve-symlinks filename)))
+            (and (gethash resolved mock-fs--current) t))
+        (file-error nil)))
+     ;; Regular entry exists
+     (entry t)
+     ;; Check if parent directory exists (so we can create file)
+     (t (let ((parent (file-name-directory (mock-fs--normalize-path filename))))
+          (and parent
+               (mock-fs--get-entry (concat mock-fs--prefix parent))
+               t))))))
 
 (put 'file-writable-p 'mock-fs-handler #'mock-fs--file-writable-p)
 
-(defun mock-fs--file-modes (filename &optional _flag)
+(defun mock-fs--file-modes (filename &optional flag)
   "Return the mode bits of FILENAME in mock filesystem.
-FLAG is ignored (used for symlink handling in real impl).
+If FLAG is `nofollow', return symlink's own modes.
 Returns nil if file does not exist."
   (let ((entry (mock-fs--get-entry filename)))
-    (when entry
-      (or (mock-fs-entry-permissions entry)
-          (if (eq (mock-fs-entry-content entry) 'directory)
-              #o755
-            #o644)))))
+    (cond
+     ((null entry) nil)
+     ;; Symlink handling
+     ((mock-fs--symlink-target entry)
+      (if (eq flag 'nofollow)
+          ;; Return symlink's own permissions
+          (or (mock-fs-entry-permissions entry) #o777)
+        ;; Follow symlink
+        (condition-case nil
+            (let* ((resolved (mock-fs--resolve-symlinks filename))
+                   (target-entry (gethash resolved mock-fs--current)))
+              (when target-entry
+                (or (mock-fs-entry-permissions target-entry)
+                    (if (eq (mock-fs-entry-content target-entry) 'directory)
+                        #o755
+                      #o644))))
+          (file-error nil))))
+     ;; Regular file/directory
+     (t (or (mock-fs-entry-permissions entry)
+            (if (eq (mock-fs-entry-content entry) 'directory)
+                #o755
+              #o644))))))
 
 (put 'file-modes 'mock-fs-handler #'mock-fs--file-modes)
 
-(defun mock-fs--set-file-modes (filename mode &optional _flag)
+(defun mock-fs--set-file-modes (filename mode &optional flag)
   "Set the mode bits of FILENAME to MODE in mock filesystem.
-FLAG is ignored (used for symlink handling in real impl)."
+If FLAG is `nofollow', modify symlink itself instead of target."
   (let ((entry (mock-fs--get-entry filename)))
-    (if entry
-        (setf (mock-fs-entry-permissions entry) mode)
-      (signal 'file-missing (list "Setting mode" "No such file or directory" filename)))))
+    (cond
+     ((null entry)
+      (signal 'file-missing (list "Setting mode" "No such file or directory" filename)))
+     ;; Symlink handling
+     ((mock-fs--symlink-target entry)
+      (if (eq flag 'nofollow)
+          ;; Modify symlink itself
+          (setf (mock-fs-entry-permissions entry) mode)
+        ;; Follow symlink and modify target
+        (let* ((resolved (mock-fs--resolve-symlinks filename))
+               (target-entry (gethash resolved mock-fs--current)))
+          (if target-entry
+              (setf (mock-fs-entry-permissions target-entry) mode)
+            (signal 'file-missing (list "Setting mode" "No such file or directory" filename))))))
+     ;; Regular file/directory
+     (t (setf (mock-fs-entry-permissions entry) mode)))))
 
 (put 'set-file-modes 'mock-fs-handler #'mock-fs--set-file-modes)
 
@@ -427,18 +563,42 @@ IS-DIR controls the first character."
    (if (> (logand perms #o002) 0) "w" "-")
    (if (> (logand perms #o001) 0) "x" "-")))
 
+(defun mock-fs--format-modes-full (perms is-dir is-symlink)
+  "Format PERMS integer as a mode string like \"-rwxr-xr-x\".
+IS-DIR and IS-SYMLINK control the first character."
+  (concat
+   (cond (is-symlink "l")
+         (is-dir "d")
+         (t "-"))
+   (if (> (logand perms #o400) 0) "r" "-")
+   (if (> (logand perms #o200) 0) "w" "-")
+   (if (> (logand perms #o100) 0) "x" "-")
+   (if (> (logand perms #o040) 0) "r" "-")
+   (if (> (logand perms #o020) 0) "w" "-")
+   (if (> (logand perms #o010) 0) "x" "-")
+   (if (> (logand perms #o004) 0) "r" "-")
+   (if (> (logand perms #o002) 0) "w" "-")
+   (if (> (logand perms #o001) 0) "x" "-")))
+
 (defun mock-fs--file-attributes (filename &optional id-format)
   "Return attributes of FILENAME in mock filesystem.
 ID-FORMAT controls uid/gid format: `string' for names, otherwise integers.
 Returns nil if file does not exist."
   (let ((entry (mock-fs--get-entry filename)))
     (when entry
-      (let* ((is-dir (eq (mock-fs-entry-content entry) 'directory))
-             (content (mock-fs-entry-content entry))
-             (size (if is-dir 0 (length content)))
+      (let* ((content (mock-fs-entry-content entry))
+             (symlink-target (mock-fs--symlink-target entry))
+             (is-dir (eq content 'directory))
+             (is-symlink (not (null symlink-target)))
+             (size (cond
+                    (is-dir 0)
+                    (is-symlink (length symlink-target))
+                    (t (length content))))
              (mtime (or (mock-fs-entry-mtime entry) (current-time)))
              (perms (or (mock-fs-entry-permissions entry)
-                        (if is-dir #o755 #o644)))
+                        (cond (is-symlink #o777)
+                              (is-dir #o755)
+                              (t #o644))))
              (uid (if (eq id-format 'string)
                       (user-login-name)
                     (user-uid)))
@@ -446,7 +606,9 @@ Returns nil if file does not exist."
                       (number-to-string (group-gid))
                     (group-gid))))
         (list
-         (if is-dir t nil)                    ; 0: file type (t=dir, nil=file)
+         (cond (is-symlink symlink-target)  ; 0: symlink target or...
+               (is-dir t)                    ;    t for dir or...
+               (t nil))                      ;    nil for file
          1                                    ; 1: link count
          uid                                  ; 2: uid
          gid                                  ; 3: gid
@@ -454,7 +616,7 @@ Returns nil if file does not exist."
          mtime                                ; 5: modification time
          mtime                                ; 6: status change time
          size                                 ; 7: size in bytes
-         (mock-fs--format-modes perms is-dir) ; 8: mode string
+         (mock-fs--format-modes-full perms is-dir is-symlink) ; 8: mode string
          nil                                  ; 9: gid change flag
          (sxhash filename)                    ; 10: inode
          0)))))                               ; 11: device
@@ -547,6 +709,14 @@ path, redirects to a real directory."
                                :permissions #o755)
            fs))
 
+(defun mock-fs-add-symlink (fs path target)
+  "Add a symbolic link to FS at PATH pointing to TARGET."
+  (puthash (mock-fs--normalize-path path)
+           (make-mock-fs-entry :content (cons 'symlink target)
+                               :mtime (current-time)
+                               :permissions #o777)
+           fs))
+
 (defun mock-fs-path (path)
   "Return PATH prefixed for the mock filesystem."
   (concat "/mock:" path))
@@ -554,8 +724,10 @@ path, redirects to a real directory."
 (defmacro with-mock-fs (init &rest body)
   "Execute BODY with a mock filesystem initialized from INIT.
 INIT can be either:
-- An alist of (path . content) pairs where content is a string or
-  nil for directories
+- An alist of (path . content) pairs where content is:
+  - A string for file contents
+  - nil for directories (or path ends with /)
+  - (:symlink . target) for symbolic links
 - A hash-table (from `mock-fs-create')"
   (declare (indent 1))
   `(let ((mock-fs--current
@@ -565,10 +737,15 @@ INIT can be either:
               (dolist (entry ,init)
                 (let ((path (car entry))
                       (content (cdr entry)))
-                  (if (or (null content)
-                          (string-suffix-p "/" path))
-                      (mock-fs-add-directory fs path)
-                    (mock-fs-add-file fs path content))))
+                  (cond
+                   ;; Symlink: (:symlink . target)
+                   ((and (consp content) (eq (car content) :symlink))
+                    (mock-fs-add-symlink fs path (cdr content)))
+                   ;; Directory: nil or trailing slash
+                   ((or (null content) (string-suffix-p "/" path))
+                    (mock-fs-add-directory fs path))
+                   ;; Regular file
+                   (t (mock-fs-add-file fs path content)))))
               fs))))
      (mock-fs--install-advice)
      (unwind-protect

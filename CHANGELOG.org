@@ -1,0 +1,35 @@
+#+TITLE: Changelog
+#+OPTIONS: toc:nil num:nil
+
+* 0.10.0 (2026-01-10)
+
+** New Features
+
+- *Symbolic link support*: Full symlink support for the mock filesystem
+  - Declarative syntax: ~("/link" . (:symlink . "/target"))~
+  - Builder API: ~mock-fs-add-symlink~
+  - ~file-symlink-p~ handler returns target path
+  - ~make-symbolic-link~ handler creates symlinks
+  - ~file-truename~ resolves symlink chains
+  - Loop detection (max 40 levels, signals ~file-error~)
+  - Broken symlinks handled correctly (~file-exists-p~ returns nil)
+  - All predicates follow symlinks: ~file-exists-p~, ~file-directory-p~, ~file-regular-p~, ~file-readable-p~, ~file-writable-p~
+  - ~file-attributes~ returns symlink target as element 0, mode string starts with "l"
+  - ~file-modes~ and ~set-file-modes~ support ~'nofollow~ flag
+  - ~insert-file-contents~ follows symlinks
+
+** Changes
+
+- Updated Elkfile to use ~elk-test-deps~ for dependency management
+
+* 0.9.1 (2024-12-01)
+
+- Fix bug with ~file-writable-p~
+
+* 0.9.0 (2024-11-27)
+
+- Initial release
+- Virtual filesystem using ~file-name-handler-alist~
+- Support for files, directories, and common file operations
+- ~with-mock-fs~ macro for declarative setup
+- Builder API with ~mock-fs-create~, ~mock-fs-add-file~, ~mock-fs-add-directory~

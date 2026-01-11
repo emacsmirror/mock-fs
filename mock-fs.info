@@ -1,7 +1,7 @@
 This is mock-fs.info, produced by makeinfo version 7.2 from
 mock-fs.texi.
 
-Copyright (C) 2025-2025 Aldric Giacomoni <trevoke@gmail.com>
+Copyright (C) 2025-2026 Aldric Giacomoni <trevoke@gmail.com>
 
    You can redistribute this document and/or modify it under the terms
 of the GNU General Public License as published by the Free Software
@@ -31,6 +31,7 @@ Mock-FS User Guide
 * Tutorial Testing File Operations::
 * Tutorial Testing with Temporary Files::
 * Two Ways to Set Up the Filesystem::
+* Symbolic Links::
 * What Operations Are Supported?::
 * Common Patterns::
 * Reference::
@@ -53,6 +54,11 @@ Two Ways to Set Up the Filesystem
 * Declarative (Simple Cases)::
 * Builder (Complex Cases)::
 
+Symbolic Links
+
+* Symlink Behavior::
+* Testing with Symlinks::
+
 Common Patterns
 
 * Pattern Test Fixture Files::
@@ -66,6 +72,7 @@ Reference
 * mock-fs-create::
 * mock-fs-add-file::
 * mock-fs-add-directory::
+* mock-fs-add-symlink::
 * mock-fs-path::
 * Error Signals::
 * Limitations::
@@ -292,7 +299,7 @@ directory:
            (file-directory-p temp-dir))))  ; => t
 
 
-File: mock-fs.info,  Node: Two Ways to Set Up the Filesystem,  Next: What Operations Are Supported?,  Prev: Tutorial Testing with Temporary Files,  Up: Top
+File: mock-fs.info,  Node: Two Ways to Set Up the Filesystem,  Next: Symbolic Links,  Prev: Tutorial Testing with Temporary Files,  Up: Top
 
 Two Ways to Set Up the Filesystem
 *********************************
@@ -313,13 +320,15 @@ Pass an alist to ‘with-mock-fs’:
      (with-mock-fs '(("/file.txt" . "content")      ; file with content
                      ("/empty.txt" . "")             ; empty file
                      ("/dir/" . nil)                 ; directory (trailing slash or nil)
-                     ("/dir/nested.txt" . "nested")) ; file in directory
+                     ("/dir/nested.txt" . "nested")  ; file in directory
+                     ("/link.txt" . (:symlink . "/file.txt"))) ; symbolic link
        ;; test code here
        )
 
    Rules:
    • String value = file with that content
    • ‘nil’ value or trailing slash = directory
+   • ‘(:symlink . target)’ = symbolic link pointing to target
 
 
 File: mock-fs.info,  Node: Builder (Complex Cases),  Prev: Declarative (Simple Cases),  Up: Two Ways to Set Up the Filesystem
@@ -333,6 +342,7 @@ For dynamic setup, use the builder API:
        ;; Programmatically build filesystem
        (mock-fs-add-file fs "/config.json" (json-encode my-config))
        (mock-fs-add-directory fs "/data/")
+       (mock-fs-add-symlink fs "/config-link" "/config.json")
 
        ;; Can add many files in a loop
        (dolist (name '("a" "b" "c"))
@@ -343,7 +353,70 @@ For dynamic setup, use the builder API:
          ))
 
 
-File: mock-fs.info,  Node: What Operations Are Supported?,  Next: Common Patterns,  Prev: Two Ways to Set Up the Filesystem,  Up: Top
+File: mock-fs.info,  Node: Symbolic Links,  Next: What Operations Are Supported?,  Prev: Two Ways to Set Up the Filesystem,  Up: Top
+
+Symbolic Links
+**************
+
+Mock-FS fully supports symbolic links:
+
+     ;; Declarative syntax
+     (with-mock-fs '(("/target.txt" . "content")
+                     ("/link.txt" . (:symlink . "/target.txt")))
+       (file-symlink-p "/mock:/link.txt"))  ; => "/target.txt"
+
+     ;; Builder API
+     (let ((fs (mock-fs-create)))
+       (mock-fs-add-file fs "/target.txt" "content")
+       (mock-fs-add-symlink fs "/link.txt" "/target.txt")
+       (with-mock-fs fs
+         (insert-file-contents "/mock:/link.txt")))  ; reads "content"
+
+* Menu:
+
+* Symlink Behavior::
+* Testing with Symlinks::
+
+
+File: mock-fs.info,  Node: Symlink Behavior,  Next: Testing with Symlinks,  Up: Symbolic Links
+
+Symlink Behavior
+================
+
+   • ‘file-exists-p’, ‘file-directory-p’, ‘file-regular-p’ follow
+     symlinks
+   • ‘file-symlink-p’ returns the target path (or nil for non-symlinks)
+   • ‘file-truename’ resolves symlink chains
+   • Circular symlinks are detected (max 40 levels, then signals
+     ‘file-error’)
+   • Broken symlinks (pointing to nonexistent targets) return nil from
+     existence checks
+   • ‘file-modes’ and ‘set-file-modes’ accept ‘'nofollow’ flag to
+     operate on the link itself
+
+
+File: mock-fs.info,  Node: Testing with Symlinks,  Prev: Symlink Behavior,  Up: Symbolic Links
+
+Testing with Symlinks
+=====================
+
+     (deftest test-config-symlink ()
+       "App follows config symlinks."
+       (with-mock-fs '(("/etc/myapp/config.json" . "{\"env\": \"prod\"}")
+                       ("/home/user/.myapp" . (:symlink . "/etc/myapp")))
+         ;; Reading through symlink works transparently
+         (with-temp-buffer
+           (insert-file-contents "/mock:/home/user/.myapp/config.json")
+           (assert-equal "{\"env\": \"prod\"}" (buffer-string)))))
+
+     (deftest test-handles-broken-symlink ()
+       "App gracefully handles broken symlinks."
+       (with-mock-fs '(("/broken" . (:symlink . "/nonexistent")))
+         (assert-nil (file-exists-p "/mock:/broken"))
+         (assert-equal "/nonexistent" (file-symlink-p "/mock:/broken"))))
+
+
+File: mock-fs.info,  Node: What Operations Are Supported?,  Next: Common Patterns,  Prev: Symbolic Links,  Up: Top
 
 What Operations Are Supported?
 ******************************
@@ -356,12 +429,13 @@ Operation                       What it does
 ‘file-directory-p’              Check if path is a directory
 ‘file-accessible-directory-p’   Check if dir is accessible
 ‘file-regular-p’                Check if path is a regular file
+‘file-symlink-p’                Check if path is a symlink
 ‘file-readable-p’               Check if file is readable
 ‘file-writable-p’               Check if file/location writable
 ‘file-attributes’               Get file metadata (size, times)
 ‘file-modes’                    Get file permission bits
 ‘set-file-modes’                Set file permission bits
-‘file-truename’                 Resolve path (normalize)
+‘file-truename’                 Resolve path and symlinks
 ‘expand-file-name’              Expand relative paths
 ‘directory-file-name’           Remove trailing slash
 ‘insert-file-contents’          Read file into buffer
@@ -373,6 +447,7 @@ Operation                       What it does
 ‘delete-directory’              Remove directory
 ‘copy-file’                     Copy file to new location
 ‘rename-file’                   Move/rename file
+‘make-symbolic-link’            Create symbolic link
 
    Higher-level operations that use these (like ‘make-temp-file’,
 ‘with-temp-file’, JSON/YAML readers) work automatically.
@@ -469,6 +544,7 @@ Reference
 * mock-fs-create::
 * mock-fs-add-file::
 * mock-fs-add-directory::
+* mock-fs-add-symlink::
 * mock-fs-path::
 * Error Signals::
 * Limitations::
@@ -513,7 +589,7 @@ File: mock-fs.info,  Node: mock-fs-add-file,  Next: mock-fs-add-directory,  Prev
    Add a file to FS at PATH with string CONTENT.
 
 
-File: mock-fs.info,  Node: mock-fs-add-directory,  Next: mock-fs-path,  Prev: mock-fs-add-file,  Up: Reference
+File: mock-fs.info,  Node: mock-fs-add-directory,  Next: mock-fs-add-symlink,  Prev: mock-fs-add-file,  Up: Reference
 
 ‘mock-fs-add-directory’
 =======================
@@ -523,7 +599,18 @@ File: mock-fs.info,  Node: mock-fs-add-directory,  Next: mock-fs-path,  Prev: mo
    Add a directory to FS at PATH.
 
 
-File: mock-fs.info,  Node: mock-fs-path,  Next: Error Signals,  Prev: mock-fs-add-directory,  Up: Reference
+File: mock-fs.info,  Node: mock-fs-add-symlink,  Next: mock-fs-path,  Prev: mock-fs-add-directory,  Up: Reference
+
+‘mock-fs-add-symlink’
+=====================
+
+     (mock-fs-add-symlink FS PATH TARGET)
+
+   Add a symbolic link to FS at PATH pointing to TARGET.  TARGET can be
+absolute or relative.
+
+
+File: mock-fs.info,  Node: mock-fs-path,  Next: Error Signals,  Prev: mock-fs-add-symlink,  Up: Reference
 
 ‘mock-fs-path’
 ==============
@@ -560,9 +647,7 @@ Limitations
 ===========
 
    • Paths must start with ‘/mock:’ to be intercepted
-   • No symbolic link support (yet)
    • No file permission enforcement (yet)
-   • ‘file-attributes’ not implemented (yet)
 
 
 File: mock-fs.info,  Node: Native Compilation and Trampolines,  Prev: Limitations,  Up: Reference
@@ -601,34 +686,38 @@ may fail when ‘default-directory’ is a mock path.
 
 Tag Table:
 Node: Top706
-Node: What is Mock-FS?1807
-Node: Your First Mock Filesystem (2 minutes)2345
-Node: Understanding the /mock Prefix3290
-Node: Tutorial Testing File Operations4111
-Node: Scenario Testing a Config Reader4461
-Node: Scenario Testing File Writers5400
-Node: Scenario Testing Directory Operations6375
-Node: Tutorial Testing with Temporary Files7382
-Node: How Temp Files Work7803
-Node: Creating Temp Directories8996
-Node: Two Ways to Set Up the Filesystem9460
-Node: Declarative (Simple Cases)9757
-Node: Builder (Complex Cases)10423
-Node: What Operations Are Supported?11039
-Node: Common Patterns13012
-Node: Pattern Test Fixture Files13289
-Node: Pattern Verify Side Effects13810
-Node: Pattern Test Error Handling14378
-Node: Pattern Isolate Tests14866
-Node: Reference15342
-Node: with-mock-fs15620
-Node: mock-fs-create16009
-Node: mock-fs-add-file16271
-Node: mock-fs-add-directory16521
-Node: mock-fs-path16761
-Node: Error Signals17275
-Node: Limitations17582
-Node: Native Compilation and Trampolines17924
+Node: What is Mock-FS?1914
+Node: Your First Mock Filesystem (2 minutes)2452
+Node: Understanding the /mock Prefix3397
+Node: Tutorial Testing File Operations4218
+Node: Scenario Testing a Config Reader4568
+Node: Scenario Testing File Writers5507
+Node: Scenario Testing Directory Operations6482
+Node: Tutorial Testing with Temporary Files7489
+Node: How Temp Files Work7910
+Node: Creating Temp Directories9103
+Node: Two Ways to Set Up the Filesystem9567
+Node: Declarative (Simple Cases)9848
+Node: Builder (Complex Cases)10661
+Node: Symbolic Links11339
+Node: Symlink Behavior12069
+Node: Testing with Symlinks12723
+Node: What Operations Are Supported?13601
+Node: Common Patterns15676
+Node: Pattern Test Fixture Files15953
+Node: Pattern Verify Side Effects16474
+Node: Pattern Test Error Handling17042
+Node: Pattern Isolate Tests17530
+Node: Reference18006
+Node: with-mock-fs18308
+Node: mock-fs-create18697
+Node: mock-fs-add-file18959
+Node: mock-fs-add-directory19209
+Node: mock-fs-add-symlink19456
+Node: mock-fs-path19760
+Node: Error Signals20272
+Node: Limitations20579
+Node: Native Compilation and Trampolines20832
 
 End Tag Table
 

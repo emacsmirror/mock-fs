@@ -4,16 +4,36 @@
 
 (require 'elk-discover)
 
-(elk-set 'name "mock-fs")
-(elk-set 'test-framework 'e-unit)
-(elk-set 'test-action
-         (lambda (&rest _args)
-           ;; Add e-unit from elpa to load-path
-           (add-to-list 'load-path
-                        (car (file-expand-wildcards "~/.emacs.d/elpa/e-unit-*")))
-           (require 'e-unit)
-           (add-to-list 'load-path ".")
-           (require 'mock-fs)
-           (e-unit-run-directory "test/")))
+;; Project metadata
+(elk-project
+ :name "mock-fs"
+ :version "0.10.0"
+ :source-dirs '(".")
+ :test-dirs '("test/"))
+
+;; Add current directory to load path
+(elk-add-to-load-path ".")
+
+;; Test dependencies
+(elk-test-deps
+ '((e-unit :git "https://codeberg.org/Trevoke/e-unit.el" :branch "congruence")))
+
+;; Configure built-in tasks
+(elk-set 'clean-patterns '("*.elc"))
+
+;; Override test task to use e-unit
+(elk-task test
+  "Run mock-fs e-unit test suite"
+  :scope test
+  :action (lambda (&rest _args)
+            (require 'e-unit)
+            (e-unit-initialize)
+            (require 'mock-fs)
+            (let ((results (e-unit-run-directory "test/")))
+              ;; Signal error if any tests failed
+              (when-let* ((failed (cl-remove-if-not
+                                   (lambda (r) (memq (plist-get r :status) '(fail error)))
+                                   results)))
+                (error "mock-fs: %d tests failed" (length failed))))))
 
 ;;; Elkfile ends here
