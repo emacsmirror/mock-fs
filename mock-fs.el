@@ -3,7 +3,7 @@
 ;; Copyright (C) 2025
 
 ;; Author: Aldric Giacomoni
-;; Version: 0.10.0
+;; Version: 0.10.1
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: testing, files
 ;; URL: https://codeberg.org/Trevoke/mock-fs.el

@@ -1,6 +1,15 @@
 #+TITLE: Changelog
 #+OPTIONS: toc:nil num:nil
 
+* 0.10.1 (2026-01-10)
+
+** Bug Fixes
+
+- *Symlink parent resolution*: ~file-truename~ now correctly resolves symlinks
+  appearing as parent directory components in a path. Previously ~/tmp/subdir~
+  would not resolve ~/tmp~ if it was a symlink; now it properly returns
+  ~/real-tmp/subdir~.
+
 * 0.10.0 (2026-01-10)
 
 ** New Features
