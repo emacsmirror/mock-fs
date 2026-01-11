@@ -79,6 +79,42 @@
     (assert-equal "/mock:/dir/target.txt"
                   (file-truename "/mock:/dir/link.txt"))))
 
+(deftest test-file-truename-resolves-symlink-in-parent-directory ()
+  "file-truename resolves symlinks appearing as parent directory components."
+  (with-mock-fs '(("/real-tmp/" . directory)
+                  ("/real-tmp/subdir/" . directory)
+                  ("/tmp" . (:symlink . "/real-tmp")))
+    (assert-equal "/mock:/real-tmp/subdir"
+                  (file-truename "/mock:/tmp/subdir"))))
+
+(deftest test-file-truename-resolves-multiple-symlinks-in-path ()
+  "file-truename resolves multiple symlinks at different path levels."
+  (with-mock-fs '(("/d/" . nil)
+                  ("/d/file.txt" . "content")
+                  ("/b/" . nil)
+                  ("/b/c" . (:symlink . "/d"))
+                  ("/a" . (:symlink . "/b")))
+    ;; /a -> /b, /b/c -> /d, so /a/c/file.txt -> /d/file.txt
+    (assert-equal "/mock:/d/file.txt"
+                  (file-truename "/mock:/a/c/file.txt"))))
+
+(deftest test-file-truename-resolves-relative-symlink-in-parent ()
+  "file-truename resolves relative symlinks in parent directory components."
+  (with-mock-fs '(("/base/" . nil)
+                  ("/base/real/" . nil)
+                  ("/base/real/file.txt" . "content")
+                  ("/base/link" . (:symlink . "real")))
+    ;; /base/link -> real (relative), so /base/link/file.txt -> /base/real/file.txt
+    (assert-equal "/mock:/base/real/file.txt"
+                  (file-truename "/mock:/base/link/file.txt"))))
+
+(deftest test-file-truename-detects-loop-in-parent-component ()
+  "file-truename detects symlink loops in parent directory components."
+  (with-mock-fs '(("/a" . (:symlink . "/b"))
+                  ("/b" . (:symlink . "/a")))
+    (assert-raises 'file-error
+      (file-truename "/mock:/a/subdir/file.txt"))))
+
 (deftest test-make-symbolic-link-creates-symlink ()
   "make-symbolic-link creates a symlink in mock filesystem."
   (with-mock-fs '(("/target.txt" . "content"))

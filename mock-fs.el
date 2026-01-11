@@ -93,23 +93,32 @@
 
 (defun mock-fs--resolve-symlinks (path &optional count)
   "Resolve symlinks in PATH, returning the final target path.
-COUNT tracks recursion depth for loop detection.
+COUNT tracks total symlink resolutions for loop detection.
 Returns the resolved path (without /mock: prefix).
-Signals `file-error' if a symlink loop is detected."
+Signals `file-error' if too many symlinks are encountered.
+
+This function walks the path component by component, resolving
+any symlinks found in parent directories along the way."
   (let ((count (or count 0))
         (normalized (mock-fs--normalize-path path)))
     (when (>= count mock-fs--symlink-limit)
       (signal 'file-error (list "Too many levels of symbolic links" path)))
-    (let ((entry (gethash normalized mock-fs--current)))
-      (if (and entry (mock-fs--symlink-target entry))
-          (let* ((target (mock-fs--symlink-target entry))
-                 (resolved-target
-                  (if (file-name-absolute-p target)
-                      target
-                    (expand-file-name target
-                                      (file-name-directory normalized)))))
-            (mock-fs--resolve-symlinks resolved-target (1+ count)))
-        normalized))))
+    ;; Split into components and walk the path
+    (let ((components (split-string normalized "/" t))
+          (resolved ""))
+      (dolist (component components)
+        (setq resolved (concat resolved "/" component))
+        ;; Check if current accumulated path is a symlink
+        (let ((entry (gethash resolved mock-fs--current)))
+          (when (and entry (mock-fs--symlink-target entry))
+            (let* ((target (mock-fs--symlink-target entry))
+                   (resolved-target
+                    (if (file-name-absolute-p target)
+                        target
+                      (expand-file-name target (file-name-directory resolved)))))
+              ;; Recursively resolve the target (it might also be a symlink)
+              (setq resolved (mock-fs--resolve-symlinks resolved-target (1+ count)))))))
+      resolved)))
 
 ;;; File handler
 
