@@ -1,6 +1,31 @@
 #+TITLE: Changelog
 #+OPTIONS: toc:nil num:nil
 
+* 0.10.2 (2026-07-08)
+
+** Bug Fixes
+
+- *Graceful degradation with no active mock filesystem*: Operations on a
+  ~/mock:~ path outside any ~with-mock-fs~ block (when ~mock-fs--current~ is
+  nil) now degrade uniformly to behaving like an ordinary non-existent path,
+  instead of some handlers crashing with an opaque
+  ~(wrong-type-argument hash-table-p nil)~. The concrete symptom was
+  ~(file-truename "/mock:/nope")~ signaling that error outside ~with-mock-fs~
+  while ~file-exists-p~ and ~insert-file-contents~ degraded fine. The
+  ~/mock:~ handler now falls through to the real operation whenever no mock
+  filesystem is active.
+
+** Documentation
+
+- *Subprocesses and virtual directories*: Documented the structural
+  limitation that a real OS subprocess cannot ~chdir~ into a virtual ~/mock:~
+  directory. Mock-FS rebinds ~default-directory~ for ~call-process~ /
+  ~call-process-region~ via advice that relies on subr trampolines; when
+  ~native-comp-enable-subr-trampolines~ is disabled (or a native-compiled
+  caller bypasses the advice), a subprocess launched from a mock cwd fails
+  with "Setting current directory". The remedy is to ensure a real
+  ~default-directory~ around such calls.
+
 * 0.10.1 (2026-01-10)
 
 ** Bug Fixes

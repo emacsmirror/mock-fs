@@ -766,5 +766,28 @@
         (assert-true (string-prefix-p "/mock:/tmp/testdir-" temp-dir))
         (assert-true (file-directory-p temp-dir))))))
 
+;;; Graceful degradation outside with-mock-fs tests
+
+;; When a /mock: path is operated on with no active mock filesystem
+;; (`mock-fs--current' is nil), operations must degrade gracefully - the
+;; path behaves like an ordinary non-existent path - rather than crash
+;; with an opaque `(wrong-type-argument hash-table-p nil)'.
+
+(deftest test-file-truename-outside-with-mock-fs-does-not-crash ()
+  "file-truename on a /mock: path outside with-mock-fs returns a string, no crash."
+  (let ((mock-fs--current nil))
+    (let ((result (file-truename "/mock:/nope")))
+      (assert-true (stringp result)))))
+
+(deftest test-file-exists-p-outside-with-mock-fs-returns-nil ()
+  "file-exists-p on a /mock: path outside with-mock-fs returns nil."
+  (let ((mock-fs--current nil))
+    (assert-nil (file-exists-p "/mock:/nope"))))
+
+(deftest test-file-directory-p-outside-with-mock-fs-returns-nil ()
+  "file-directory-p on a /mock: path outside with-mock-fs returns nil."
+  (let ((mock-fs--current nil))
+    (assert-nil (file-directory-p "/mock:/nope"))))
+
 (provide 'mock-fs-test)
 ;;; mock-fs-test.el ends here

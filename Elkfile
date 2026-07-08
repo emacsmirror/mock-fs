@@ -7,7 +7,7 @@
 ;; Project metadata
 (elk-project
  :name "mock-fs"
- :version "0.10.0"
+ :version "0.10.2"
  :source-dirs '(".")
  :test-dirs '("test/"))
 

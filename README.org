@@ -154,6 +154,14 @@ If you use native compilation (Emacs 28+) and mock =/tmp/= or your eln-cache dir
 
 See [[file:doc/mock-fs.org::*Native Compilation and Trampolines][Native Compilation and Trampolines]] in the full documentation for details.
 
+** Subprocesses cannot run from a virtual directory
+
+A real OS subprocess must =chdir= into a *real* directory to launch; it cannot =chdir= into a virtual =/mock:= directory. So any process primitive (=call-process=, =call-process-region=, =process-file=, =start-process=, =shell-command-to-string=, ...) launched while =default-directory= is under =/mock:= is fundamentally at odds with a mock filesystem.
+
+Mock-FS mitigates this for =call-process= and =call-process-region= by advising them to rebind =default-directory= to a real directory - but that advice relies on subr trampolines. If you disable =native-comp-enable-subr-trampolines= (or a natively-compiled caller bypasses the advice), a subprocess launched while =default-directory= is under =/mock:= will fail with =file-missing "Setting current directory" "/mock:/..."=.
+
+The remedy is the consumer's responsibility: ensure a real =default-directory= around such calls, e.g. =let=-bind =default-directory= to a real directory, or advise the specific Lisp function that shells out. See the full documentation for details.
+
 * License
 
 GPL-3.0

@@ -470,3 +470,24 @@ Alternatively, if you don't need shell commands in your tests, you can disable t
 #+end_src
 
 Note: Disabling trampolines means advice on primitives won't work from natively-compiled code. Functions like =shell-command-to-string= may fail when =default-directory= is a mock path.
+
+*** Subprocesses cannot run from a virtual directory
+
+There is a deeper, structural limitation here that Mock-FS cannot fully solve. A real operating-system subprocess must =chdir= into a *real* directory before it launches; it cannot =chdir= into a virtual =/mock:= directory that exists only inside Emacs. So any process primitive (=call-process=, =call-process-region=, =process-file=, =start-process=, =shell-command-to-string=, ...) launched while =default-directory= is under =/mock:= is fundamentally at odds with a mock filesystem.
+
+Mock-FS mitigates this for =call-process= and =call-process-region= by advising them (see =mock-fs--call-process-advice=) to rebind =default-directory= to a real directory for the duration of the call. This works - *but only when subr trampolines are enabled*. Every process primitive is a C subr in Emacs 30, and symbol-level advice on a C subr is bypassed by native-compiled callers when =native-comp-enable-subr-trampolines= is nil.
+
+Therefore, if you disable =native-comp-enable-subr-trampolines= (a common workaround for the eln-cache issue described above), or if a natively-compiled caller reaches a process primitive that Mock-FS does not advise, a subprocess launched while =default-directory= is under =/mock:= will fail with an error such as:
+
+#+begin_example
+file-missing "Setting current directory" "/mock:/some/dir"
+#+end_example
+
+*The remedy* is the consumer's responsibility: ensure a *real* =default-directory= around any code that shells out. For example, =let=-bind =default-directory= to a real directory:
+
+#+begin_src emacs-lisp
+(let ((default-directory "/tmp/"))
+  (shell-command-to-string "echo hello"))
+#+end_src
+
+or advise the specific Lisp function that shells out so it rebinds =default-directory= to a real directory before invoking the subprocess.

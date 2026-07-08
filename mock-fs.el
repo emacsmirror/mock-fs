@@ -3,7 +3,7 @@
 ;; Copyright (C) 2025
 
 ;; Author: Aldric Giacomoni
-;; Version: 0.10.1
+;; Version: 0.10.2
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: testing, files
 ;; URL: https://codeberg.org/Trevoke/mock-fs.el
@@ -124,10 +124,14 @@ any symlinks found in parent directories along the way."
 
 (defun mock-fs-file-handler (operation &rest args)
   "Handle file OPERATION with ARGS for mock filesystem."
-  (let ((handler (get operation 'mock-fs-handler)))
+  (let ((handler (and mock-fs--current (get operation 'mock-fs-handler))))
     (if handler
         (apply handler args)
-      ;; Fallback: inhibit our handler and call the real operation
+      ;; Fallback: inhibit our handler and call the real operation.
+      ;; This also covers the case where no mock filesystem is active
+      ;; (`mock-fs--current' is nil): a /mock: path then degrades to an
+      ;; ordinary non-existent path for every operation, instead of some
+      ;; handlers crashing on the nil hash-table.
       (let ((inhibit-file-name-handlers
              (cons 'mock-fs-file-handler inhibit-file-name-handlers))
             (inhibit-file-name-operation operation))
