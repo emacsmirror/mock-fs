@@ -1,4 +1,4 @@
-This is mock-fs.info, produced by makeinfo version 7.2 from
+This is mock-fs.info, produced by makeinfo version 7.3 from
 mock-fs.texi.
 
 Copyright (C) 2025-2026 Aldric Giacomoni <trevoke@gmail.com>
@@ -77,6 +77,11 @@ Reference
 * Error Signals::
 * Limitations::
 * Native Compilation and Trampolines::
+
+Native Compilation and Trampolines
+
+* Subprocesses cannot run from a virtual directory::
+
 
 
 File: mock-fs.info,  Node: What is Mock-FS?,  Next: Your First Mock Filesystem (2 minutes),  Prev: Top,  Up: Top
@@ -683,41 +688,86 @@ can disable trampolines entirely:
 from natively-compiled code.  Functions like ‘shell-command-to-string’
 may fail when ‘default-directory’ is a mock path.
 
+* Menu:
+
+* Subprocesses cannot run from a virtual directory::
+
+
+File: mock-fs.info,  Node: Subprocesses cannot run from a virtual directory,  Up: Native Compilation and Trampolines
+
+Subprocesses cannot run from a virtual directory
+------------------------------------------------
+
+There is a deeper, structural limitation here that Mock-FS cannot fully
+solve.  A real operating-system subprocess must ‘chdir’ into a *real*
+directory before it launches; it cannot ‘chdir’ into a virtual ‘/mock:’
+directory that exists only inside Emacs.  So any process primitive
+(‘call-process’, ‘call-process-region’, ‘process-file’, ‘start-process’,
+‘shell-command-to-string’, ...) launched while ‘default-directory’ is
+under ‘/mock:’ is fundamentally at odds with a mock filesystem.
+
+   Mock-FS mitigates this for ‘call-process’ and ‘call-process-region’
+by advising them (see ‘mock-fs--call-process-advice’) to rebind
+‘default-directory’ to a real directory for the duration of the call.
+This works - *but only when subr trampolines are enabled*.  Every
+process primitive is a C subr in Emacs 30, and symbol-level advice on a
+C subr is bypassed by native-compiled callers when
+‘native-comp-enable-subr-trampolines’ is nil.
+
+   Therefore, if you disable ‘native-comp-enable-subr-trampolines’ (a
+common workaround for the eln-cache issue described above), or if a
+natively-compiled caller reaches a process primitive that Mock-FS does
+not advise, a subprocess launched while ‘default-directory’ is under
+‘/mock:’ will fail with an error such as:
+
+     file-missing "Setting current directory" "/mock:/some/dir"
+
+   *The remedy* is the consumer's responsibility: ensure a *real*
+‘default-directory’ around any code that shells out.  For example,
+‘let’-bind ‘default-directory’ to a real directory:
+
+     (let ((default-directory "/tmp/"))
+       (shell-command-to-string "echo hello"))
+
+   or advise the specific Lisp function that shells out so it rebinds
+‘default-directory’ to a real directory before invoking the subprocess.
+
 
 Tag Table:
 Node: Top706
-Node: What is Mock-FS?1914
-Node: Your First Mock Filesystem (2 minutes)2452
-Node: Understanding the /mock Prefix3397
-Node: Tutorial Testing File Operations4218
-Node: Scenario Testing a Config Reader4568
-Node: Scenario Testing File Writers5507
-Node: Scenario Testing Directory Operations6482
-Node: Tutorial Testing with Temporary Files7489
-Node: How Temp Files Work7910
-Node: Creating Temp Directories9103
-Node: Two Ways to Set Up the Filesystem9567
-Node: Declarative (Simple Cases)9848
-Node: Builder (Complex Cases)10661
-Node: Symbolic Links11339
-Node: Symlink Behavior12069
-Node: Testing with Symlinks12723
-Node: What Operations Are Supported?13601
-Node: Common Patterns15676
-Node: Pattern Test Fixture Files15953
-Node: Pattern Verify Side Effects16474
-Node: Pattern Test Error Handling17042
-Node: Pattern Isolate Tests17530
-Node: Reference18006
-Node: with-mock-fs18308
-Node: mock-fs-create18697
-Node: mock-fs-add-file18959
-Node: mock-fs-add-directory19209
-Node: mock-fs-add-symlink19456
-Node: mock-fs-path19760
-Node: Error Signals20272
-Node: Limitations20579
-Node: Native Compilation and Trampolines20832
+Node: What is Mock-FS?2005
+Node: Your First Mock Filesystem (2 minutes)2543
+Node: Understanding the /mock Prefix3488
+Node: Tutorial Testing File Operations4309
+Node: Scenario Testing a Config Reader4659
+Node: Scenario Testing File Writers5598
+Node: Scenario Testing Directory Operations6573
+Node: Tutorial Testing with Temporary Files7580
+Node: How Temp Files Work8001
+Node: Creating Temp Directories9194
+Node: Two Ways to Set Up the Filesystem9658
+Node: Declarative (Simple Cases)9939
+Node: Builder (Complex Cases)10752
+Node: Symbolic Links11430
+Node: Symlink Behavior12160
+Node: Testing with Symlinks12814
+Node: What Operations Are Supported?13692
+Node: Common Patterns15767
+Node: Pattern Test Fixture Files16044
+Node: Pattern Verify Side Effects16565
+Node: Pattern Test Error Handling17133
+Node: Pattern Isolate Tests17621
+Node: Reference18097
+Node: with-mock-fs18399
+Node: mock-fs-create18788
+Node: mock-fs-add-file19050
+Node: mock-fs-add-directory19300
+Node: mock-fs-add-symlink19547
+Node: mock-fs-path19851
+Node: Error Signals20363
+Node: Limitations20670
+Node: Native Compilation and Trampolines20923
+Node: Subprocesses cannot run from a virtual directory22394
 
 End Tag Table
 
